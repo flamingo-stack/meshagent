@@ -14,7 +14,8 @@ The OS check can take seconds on Windows (network fetches), so it never runs on 
   is done (OpenFrameTlsCheck_Running); each Pending in a row doubles the next wait, up to 8x;
 - a check still running after OPENFRAME_TLS_CHECK_OVERDUE_MS is given up (its worker frees it when
   it returns) and the next connection starts a new one;
-- a trusted verdict never outlives the leaf certificate's notAfter.
+- a trusted verdict never outlives the leaf certificate's notAfter; past its TTL but before notAfter it
+  is still returned while a new check of the same chain runs in the background, so nobody waits for it.
 
 At most OPENFRAME_TLS_CHECK_MAX_LOGGED verdict lines per process, then one line and silence.
 No verdict line contains "Connection FAILED"; the caller prints that line when it refuses.
@@ -36,7 +37,9 @@ Other platforms: not supported (OpenFrameTlsCheck_Supported returns 0).
 #ifndef OPENFRAME_TLS_CHECK_OVERDUE_MS
 #define OPENFRAME_TLS_CHECK_OVERDUE_MS 300000ULL
 #endif
+#ifndef OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS
 #define OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS (12ULL * 3600ULL * 1000ULL)
+#endif
 #define OPENFRAME_TLS_CHECK_REFUSED_TTL_MS 60000ULL
 
 typedef enum
