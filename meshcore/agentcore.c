@@ -3938,33 +3938,88 @@ static void MeshServer_OpenFrameTlsCheck_Log(const char *line)
 	printf("%s\n", line);
 }
 
+static const char* MeshServer_TlsHost(X509_STORE_CTX *ctx)
+{
+	SSL *ssl = (SSL*)X509_STORE_CTX_get_ex_data(ctx, SSL_get_ex_data_X509_STORE_CTX_idx());
+	return (ssl != NULL) ? SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name) : NULL;
+}
+
+// The OS verdict on the server certificate of ctx's handshake (chain thread). Anything but Trusted marks
+// ctx failed; NotTrusted and Error also print "<what> FAILED: ...", Pending is left to the caller.
+// log: where the check's verdict lines go (NULL: nowhere).
+static OpenFrameTlsCheck_Verdict MeshServer_OpenFrameCheckCert(X509_STORE_CTX *ctx, const char *host, const char *what, OpenFrameTlsCheck_LogSink log)
+{
+	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
+	OpenFrameTlsCheck_Verdict verdict = OpenFrameTlsCheck_Verify(X509_STORE_CTX_get0_cert(ctx), X509_STORE_CTX_get0_untrusted(ctx), host, reason, sizeof(reason), log);
+
+	if (verdict == OpenFrameTlsCheck_NotTrusted)
+	{
+		printf("%s FAILED: TLS verification failed (server certificate not trusted by the OS, reason=%s, host=%s)\n", what, reason, host != NULL ? host : "-");
+	}
+	else if (verdict != OpenFrameTlsCheck_Trusted && verdict != OpenFrameTlsCheck_Pending)
+	{
+		printf("%s FAILED: TLS verification failed (could not evaluate the server certificate, reason=%s, host=%s)\n", what, reason, host != NULL ? host : "-");
+	}
+	if (verdict != OpenFrameTlsCheck_Trusted) { X509_STORE_CTX_set_error(ctx, X509_V_ERR_APPLICATION_VERIFICATION); }
+	return verdict;
+}
+
 // OpenFrame mode: the control channel's TLS verification (SSL_CTX cert verify callback, chain thread).
 // Accepts only a server certificate the OS trusts for the host, as the OpenFrame client does. Returning 0
 // aborts the handshake before the upgrade request, so the token and machine id never reach the server.
 static int MeshServer_OpenFrameVerifyServer(X509_STORE_CTX *ctx, void *user)
 {
-	MeshAgentHostContainer *agent = (MeshAgentHostContainer*)user;
-	SSL *ssl = (SSL*)X509_STORE_CTX_get_ex_data(ctx, SSL_get_ex_data_X509_STORE_CTX_idx());
-	const char *host = (ssl != NULL) ? SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name) : NULL;
-	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
-
-	switch (OpenFrameTlsCheck_Verify(X509_STORE_CTX_get0_cert(ctx), X509_STORE_CTX_get0_untrusted(ctx), host, reason, sizeof(reason), MeshServer_OpenFrameTlsCheck_Log))
+	switch (MeshServer_OpenFrameCheckCert(ctx, MeshServer_TlsHost(ctx), "Connection", MeshServer_OpenFrameTlsCheck_Log))
 	{
 		case OpenFrameTlsCheck_Trusted:
 			return 1;
 		case OpenFrameTlsCheck_Pending:
 			// The check outlived its wait; reconnect once it is done (MeshServer_OnResponse).
-			agent->openFrameTlsPending = 1;
-			break;
-		case OpenFrameTlsCheck_NotTrusted:
-			printf("Connection FAILED: TLS verification failed (server certificate not trusted by the OS, reason=%s, host=%s)\n", reason, host != NULL ? host : "-");
-			break;
+			((MeshAgentHostContainer*)user)->openFrameTlsPending = 1;
+			return 0;
 		default:
-			printf("Connection FAILED: TLS verification failed (could not evaluate the server certificate, reason=%s, host=%s)\n", reason, host != NULL ? host : "-");
-			break;
+			return 0;
 	}
-	X509_STORE_CTX_set_error(ctx, X509_V_ERR_APPLICATION_VERIFICATION);
-	return 0;
+}
+
+// OpenFrame mode: the mesh core's TLS connections (ILibDuktape_TLS_SetServerCheck). Those to the mesh server
+// (tunnels for KVM, terminal and files, downloads, self-update) carry the agent token, so they get the
+// control channel's check. Connections to other hosts (Intel AMT, console requests) are left as they are.
+// Not "Connection FAILED": that line makes the client restart the agent, which cannot fix a tunnel.
+static int MeshServer_OpenFrameVerifyCoreConnection(X509_STORE_CTX *ctx, void *user)
+{
+	MeshAgentHostContainer *agent = (MeshAgentHostContainer*)user;
+	const char *host = MeshServer_TlsHost(ctx);
+	char *serverHost = NULL, *serverPath = NULL;
+	unsigned short serverPort = 0;
+	int toServer;
+
+	if (agent->serveruri[0] == 0 || host == NULL) { return 1; }
+	ILibParseUri(agent->serveruri, &serverHost, &serverPort, &serverPath, NULL);
+	toServer = (serverHost != NULL && strcasecmp(serverHost, host) == 0);
+	free(serverHost);
+	free(serverPath);
+	if (!toServer) { return 1; }
+
+	if (!ILibIsRunningOnChainThread(agent->chain))
+	{
+		// The check's state belongs to the chain thread.
+		printf("Tunnel FAILED: TLS verification failed (not on the agent's thread, host=%s)\n", host);
+		X509_STORE_CTX_set_error(ctx, X509_V_ERR_APPLICATION_VERIFICATION);
+		return 0;
+	}
+	// No verdict lines: behind a TLS inspection proxy every tunnel is a new check, and the lines are few per process.
+	switch (MeshServer_OpenFrameCheckCert(ctx, host, "Tunnel", NULL))
+	{
+		case OpenFrameTlsCheck_Trusted:
+			return 1;
+		case OpenFrameTlsCheck_Pending:
+			// Waiting longer would freeze every other session; the next attempt waits longer instead.
+			printf("Tunnel FAILED: TLS verification failed (the OS check of the server certificate is still running, host=%s); open the session again\n", host);
+			return 0;
+		default:
+			return 0;
+	}
 }
 
 // Reconnects once the pending server certificate check is done. Keyed on the agent like the retry
@@ -6184,6 +6239,7 @@ int MeshAgent_AgentMode(MeshAgentHostContainer *agentHost, int paramLen, char **
 		{
 			// Without it MeshServer_ConnectEx refuses to connect.
 			agentHost->openFrameTlsEnforced = (ILibWebClient_SetCertVerify(agentHost->httpClientManager, MeshServer_OpenFrameVerifyServer, agentHost) == 0);
+			ILibDuktape_TLS_SetServerCheck(MeshServer_OpenFrameVerifyCoreConnection, agentHost);
 		}
 	}
 #endif

@@ -2096,6 +2096,20 @@ void ILibDuktape_TLS_X509_PUSH(duk_context *ctx, X509* cert)
 	duk_push_string(ctx, fingerprint);				// [cert][digest]
 	duk_put_prop_string(ctx, -2, "digest");			// [cert]
 }
+static int(*ILibDuktape_TLS_serverCheck)(X509_STORE_CTX *ctx, void *user) = NULL;
+static void *ILibDuktape_TLS_serverCheckUser = NULL;
+void ILibDuktape_TLS_SetServerCheck(int(*check)(struct x509_store_ctx_st *ctx, void *user), void *user)
+{
+	ILibDuktape_TLS_serverCheck = check;
+	ILibDuktape_TLS_serverCheckUser = user;
+}
+// The server check, then the usual verification (ILibDuktape_TLS_verify for each certificate).
+static int ILibDuktape_TLS_certVerify(X509_STORE_CTX *storectx, void *arg)
+{
+	(void)arg;
+	if (ILibDuktape_TLS_serverCheck != NULL && ILibDuktape_TLS_serverCheck(storectx, ILibDuktape_TLS_serverCheckUser) == 0) { return(0); }
+	return(X509_verify_cert(storectx));
+}
 int ILibDuktape_TLS_verify(int preverify_ok, X509_STORE_CTX *storectx)
 {
 	STACK_OF(X509) *certChain = X509_STORE_CTX_get_chain(storectx);
@@ -2452,6 +2466,7 @@ duk_ret_t ILibDuktape_TLS_connect(duk_context *ctx)
 		return(ILibDuktape_Error(ctx, "Invalid SecureContext Object"));
 	}
 	SSL_CTX_set_verify(data->ssl_ctx, SSL_VERIFY_PEER, ILibDuktape_TLS_verify); /* Ask for authentication */																					
+	if (ILibDuktape_TLS_serverCheck != NULL) { SSL_CTX_set_cert_verify_callback(data->ssl_ctx, ILibDuktape_TLS_certVerify, NULL); }
 	if (duk_has_prop_string(ctx, 0, "ALPNProtocols"))
 	{
 		duk_uarridx_t i;

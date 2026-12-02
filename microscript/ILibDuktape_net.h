@@ -40,4 +40,11 @@ ILibDuktape_globalTunnel_data* ILibDuktape_GetGlobalTunnel(duk_context *ctx);
 ILibDuktape_globalTunnel_data* ILibDuktape_GetNewGlobalTunnelEx(duk_context *ctx, int native);
 #define ILibDuktape_GetNewGlobalTunnel(ctx) ILibDuktape_GetNewGlobalTunnelEx(ctx, 1)
 
+#ifndef MICROSTACK_NOTLS
+// A check on every TLS client connection made from JavaScript (tls, https, wss), run before the usual
+// verification: 1 goes on, 0 aborts the handshake before any request is written. NULL removes it.
+struct x509_store_ctx_st;
+void ILibDuktape_TLS_SetServerCheck(int(*check)(struct x509_store_ctx_st *ctx, void *user), void *user);
+#endif
+
 #endif

@@ -62,6 +62,7 @@ typedef struct OpenFrameTlsCheck_Entry
 	OpenFrameTlsCheck_Verdict verdict;
 	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
 	unsigned long long expires;
+	unsigned long long validUntil;	// the leaf's notAfter
 } OpenFrameTlsCheck_Entry;
 
 // Touched only on the chain thread. The worker touches only its own job until it sets done.
@@ -393,6 +394,7 @@ static void OpenFrameTlsCheck_Collect(unsigned long long now)
 	slot->expires = now + (job->verdict != OpenFrameTlsCheck_Trusted ? OPENFRAME_TLS_CHECK_REFUSED_TTL_MS
 		: job->validMs < 1000ULL ? 1000ULL
 		: job->validMs < OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS ? job->validMs : OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS);
+	slot->validUntil = job->started + job->validMs;
 	OpenFrameTlsCheck_FreeJob(job);
 }
 
@@ -408,6 +410,18 @@ static int OpenFrameTlsCheck_Lookup(const unsigned char *key, unsigned long long
 			snprintf(reason, reasonLen, "%s", e->reason);
 			return 1;
 		}
+	}
+	return 0;
+}
+
+// A trusted verdict for this key past its TTL, with the leaf still valid.
+static int OpenFrameTlsCheck_LookupStale(const unsigned char *key, unsigned long long now)
+{
+	int i;
+	for (i = 0; i < OPENFRAME_TLS_CHECK_CACHE_SIZE; ++i)
+	{
+		OpenFrameTlsCheck_Entry *e = &g_openframeTlsCache[i];
+		if (e->used && e->verdict == OpenFrameTlsCheck_Trusted && e->validUntil > now && memcmp(e->key, key, sizeof(e->key)) == 0) { return 1; }
 	}
 	return 0;
 }
@@ -512,6 +526,16 @@ OpenFrameTlsCheck_Verdict OpenFrameTlsCheck_Verify(X509 *leaf, STACK_OF(X509) *o
 		if (OPENFRAME_TLS_JOB_FINISH(g_openframeTlsJob, 2)) { g_openframeTlsJob = NULL; }
 		else { OpenFrameTlsCheck_Collect(now); }
 		if (OpenFrameTlsCheck_Lookup(key, now, &verdict, reason, reasonLen)) { OpenFrameTlsCheck_FreeJob(job); g_openframeTlsPendingStreak = 0; return verdict; }
+	}
+
+	// A trusted verdict past its TTL is still used; the chain is checked again in the background (not logged),
+	// and its verdict replaces this one.
+	if (OpenFrameTlsCheck_LookupStale(key, now))
+	{
+		if (g_openframeTlsJob == NULL && OpenFrameTlsCheck_StartWorker(job)) { job->started = now; g_openframeTlsJob = job; }
+		else { OpenFrameTlsCheck_FreeJob(job); }
+		g_openframeTlsPendingStreak = 0;
+		return OpenFrameTlsCheck_Trusted;
 	}
 
 	if (g_openframeTlsJob != NULL)
