@@ -274,6 +274,9 @@ typedef enum ILibWebClient_RequestToken_HTTPS
 #ifndef MICROSTACK_NOTLS
 void ILibWebClient_SetTLS(ILibWebClient_RequestManager manager, void *ssl_ctx, ILibWebClient_OnSslConnection OnSslConnection);
 int ILibWebClient_EnableHTTPS(ILibWebClient_RequestManager manager, struct util_cert* leafCert, X509* nonLeafCert, ILibWebClient_OnHttpsConnection OnHttpsConnection);
+// Replaces OpenSSL's chain verification with verify (SSL_CTX_set_cert_verify_callback): one call per handshake,
+// 1 accepts the server, 0 aborts the handshake before any request is written. Call after ILibWebClient_EnableHTTPS.
+int ILibWebClient_SetCertVerify(ILibWebClient_RequestManager manager, int(*verify)(X509_STORE_CTX *ctx, void *user), void *user);
 void ILibWebClient_Request_SetHTTPS(ILibWebClient_RequestToken reqToken, ILibWebClient_RequestToken_HTTPS requestMode);
 void ILibWebClient_Request_SetSNI(ILibWebClient_RequestToken reqToken, char *host, int hostLen);
 #endif

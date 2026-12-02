@@ -3596,6 +3596,13 @@ int ILibWebClient_EnableHTTPS(ILibWebClient_RequestManager manager, struct util_
 	SSL_TRACE2("ILibWebClient_EnableHTTPS()");
 	return 0;
 }
+int ILibWebClient_SetCertVerify(ILibWebClient_RequestManager manager, int(*verify)(X509_STORE_CTX *ctx, void *user), void *user)
+{
+	struct ILibWebClientManager *wcm = (struct ILibWebClientManager *)manager;
+	if (wcm->ssl_ctx == NULL) { return 1; }
+	SSL_CTX_set_cert_verify_callback(wcm->ssl_ctx, verify, user);
+	return 0;
+}
 void ILibWebClient_Request_SetHTTPS(ILibWebClient_RequestToken reqToken, ILibWebClient_RequestToken_HTTPS requestMode)
 {
 	((struct ILibWebClientDataObject*)ILibWebClient_GetStateObjectFromRequestToken(reqToken))->requestMode = requestMode;
