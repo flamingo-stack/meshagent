@@ -284,6 +284,9 @@ typedef struct MeshAgentHostContainer
 	bool openFrameMode;
 	char* openFrameSecret;
 	char* openFrameTokenPath;
+	int openFrameTlsPending;			// the last handshake was aborted to wait for the server certificate check
+	int openFrameServerRefused;			// this connection failed the ServerID check and is being closed
+	int openFrameTlsEnforced;			// the server certificate check is installed on the control channel
 #if defined(_WINSERVICE)
 	int runningAsConsole;
 #endif

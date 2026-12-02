@@ -3187,6 +3187,28 @@ duk_ret_t MeshServer_selfupdate_unzip_error(duk_context *ctx)
 	return(0);
 }
 
+#ifndef MICROSTACK_NOTLS
+// Timer key of the refused-server close; the ping timer uses agent + 1.
+#define Agent2RefuseKey(ptr) ((void*)((char*)(ptr)+2))
+#define RefuseKey2Agent(data) ((MeshAgentHostContainer*)((char*)(data)-2))
+
+static void MeshServer_OpenFrameRefuseServer_Close(void *object)
+{
+	MeshAgentHostContainer *agent = RefuseKey2Agent(object);
+	if (agent->openFrameServerRefused != 0 && agent->controlChannel != NULL) { ILibWebClient_Disconnect(agent->controlChannel); }
+}
+
+// OpenFrame: the server failed the ServerID check (CU-17tkuw698jx). Every later command on this
+// connection is ignored, and the connection is closed from a timer, not from inside the command handler.
+static void MeshServer_OpenFrameRefuseServer(MeshAgentHostContainer *agent, const char *reason)
+{
+	if (agent->openFrameServerRefused != 0) { return; }
+	agent->openFrameServerRefused = 1;
+	printf("Connection FAILED: server identity check failed (%s)\n", reason);
+	ILibLifeTime_AddEx(ILibGetBaseTimer(agent->chain), Agent2RefuseKey(agent), 0, (ILibLifeTime_OnCallback)MeshServer_OpenFrameRefuseServer_Close, NULL);
+}
+#endif
+
 // Process MeshCentral server commands. 
 void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAgentHostContainer *agent, char *cmd, int cmdLen)
 {
@@ -3200,6 +3222,8 @@ void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAge
 	}
 
 #ifndef MICROSTACK_NOTLS
+	if (agent->openFrameServerRefused != 0) { return; }
+
 	// If we are not authenticated with the mesh server, we only support auth commands.
 	if (agent->serverAuthState != 3)
 	{
@@ -3225,6 +3249,7 @@ void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAge
 					{
 						printf("Bad server certificate hash\r\n"); // TODO: Disconnect
 						printf("Handshake FAILED: Bad server certificate hash - gateway/proxy may be intercepting connection\n");
+						if (agent->openFrameMode) { MeshServer_OpenFrameRefuseServer(agent, "the server's TLS certificate hash does not match"); }
 						break;
 					}
 				}
@@ -3310,6 +3335,7 @@ void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAge
 					if (!d2i_X509(&serverCert, (const unsigned char**)&AuthVerify->cert, AuthVerify->certLen)) {
 						printf("Invalid server certificate\r\n");
 						printf("Handshake FAILED: Invalid server certificate (DER parse error)\n");
+						if (agent->openFrameMode) { MeshServer_OpenFrameRefuseServer(agent, "invalid server identity certificate"); }
 						break;
 					} // TODO: Disconnect
 
@@ -3335,18 +3361,11 @@ void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAge
 							if (issuerStr != NULL) { printf("  Cert issuer: %s\n", issuerStr); OPENSSL_free(issuerStr); }
 							if (agent->serveruri != NULL) { printf("  Server URL: %s\n", agent->serveruri); }
 
-							if (agent->openFrameMode)
-							{
-								// OpenFrame mode: allow cert rotation if server proves identity via signature
-								printf("Server certificate changed (OpenFrame mode) - verifying server signature before accepting\n");
-								// Fall through to signature verification below
-							}
-							else
-							{
-								printf("Server certificate mismatch\r\n");
-								printf("Handshake FAILED: Server certificate mismatch - server identity verification failed\n");
-								break;
-							}
+							printf("Server certificate mismatch\r\n");
+							printf("Handshake FAILED: Server certificate mismatch - server identity verification failed\n");
+							if (agent->openFrameMode) { MeshServer_OpenFrameRefuseServer(agent, "the server identity does not match the stored ServerID"); }
+							X509_free(serverCert);
+							break;
 						}
 					}
 
@@ -3368,34 +3387,18 @@ void MeshServer_ProcessCommand(ILibWebClient_StateObject WebStateObject, MeshAge
 						agent->serverAuthState |= 1;
 
 						// Store the server's TLS cert hash so in the future, we can skip server auth.
-						ILibSimpleDataStore_PutEx(agent->masterDb, "ServerTlsCertHash", 17, ILibScratchPad2, UTIL_SHA384_HASHSIZE);
-
-						// OpenFrame: auto-update ServerID when server cert rotated and signature verified
-						if (agent->openFrameMode)
-						{
-							int newHashLen = UTIL_SHA384_HASHSIZE;
-							unsigned char newPubKeyHash[UTIL_SHA384_HASHSIZE];
-							X509_pubkey_digest(serverCert, EVP_sha384(), newPubKeyHash, (unsigned int*)&newHashLen);
-							if (memcmp(newPubKeyHash, agent->serverHash, UTIL_SHA384_HASHSIZE) != 0)
-							{
-								// Server identity cert changed — update stored ServerID
-								memcpy(agent->serverHash, newPubKeyHash, UTIL_SHA384_HASHSIZE);
-								char newServerIdHex[UTIL_SHA384_HASHSIZE * 2 + 1];
-								util_tohex((char*)newPubKeyHash, UTIL_SHA384_HASHSIZE, newServerIdHex);
-								newServerIdHex[UTIL_SHA384_HASHSIZE * 2] = 0;
-								ILibSimpleDataStore_PutEx(agent->masterDb, "ServerID", 8, newServerIdHex, UTIL_SHA384_HASHSIZE * 2);
-								printf("OpenFrame: ServerID auto-updated after verified cert rotation\n");
-							}
-						}
+						// OpenFrame mode always authenticates the server: the TLS cert is the load balancer's.
+						if (!agent->openFrameMode) { ILibSimpleDataStore_PutEx(agent->masterDb, "ServerTlsCertHash", 17, ILibScratchPad2, UTIL_SHA384_HASHSIZE); }
 
 							// Send our agent information to the server
 						MeshServer_SendAgentInfo(agent, WebStateObject);
 					} else {
 						printf("Invalid server signature\r\n");
 						printf("Handshake FAILED: Invalid server signature - server authentication rejected\n");
-						// TODO: Disconnect
+						if (agent->openFrameMode) { MeshServer_OpenFrameRefuseServer(agent, "invalid server signature"); }
 					}
 					}
+					else if (agent->openFrameMode) { MeshServer_OpenFrameRefuseServer(agent, "server signature could not be checked"); }
 
 					if (mdctx != NULL) { EVP_MD_CTX_free(mdctx); }
 					EVP_PKEY_free(evp_pubkey);
@@ -3934,6 +3937,49 @@ static void MeshServer_OpenFrameTlsCheck_Log(const char *line)
 {
 	printf("%s\n", line);
 }
+
+// OpenFrame mode: the control channel's TLS verification (SSL_CTX cert verify callback, chain thread).
+// Accepts only a server certificate the OS trusts for the host, as the OpenFrame client does. Returning 0
+// aborts the handshake before the upgrade request, so the token and machine id never reach the server.
+static int MeshServer_OpenFrameVerifyServer(X509_STORE_CTX *ctx, void *user)
+{
+	MeshAgentHostContainer *agent = (MeshAgentHostContainer*)user;
+	SSL *ssl = (SSL*)X509_STORE_CTX_get_ex_data(ctx, SSL_get_ex_data_X509_STORE_CTX_idx());
+	const char *host = (ssl != NULL) ? SSL_get_servername(ssl, TLSEXT_NAMETYPE_host_name) : NULL;
+	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
+
+	switch (OpenFrameTlsCheck_Verify(X509_STORE_CTX_get0_cert(ctx), X509_STORE_CTX_get0_untrusted(ctx), host, reason, sizeof(reason), MeshServer_OpenFrameTlsCheck_Log))
+	{
+		case OpenFrameTlsCheck_Trusted:
+			return 1;
+		case OpenFrameTlsCheck_Pending:
+			// The check outlived its wait; reconnect once it is done (MeshServer_OnResponse).
+			agent->openFrameTlsPending = 1;
+			break;
+		case OpenFrameTlsCheck_NotTrusted:
+			printf("Connection FAILED: TLS verification failed (server certificate not trusted by the OS, reason=%s, host=%s)\n", reason, host != NULL ? host : "-");
+			break;
+		default:
+			printf("Connection FAILED: TLS verification failed (could not evaluate the server certificate, reason=%s, host=%s)\n", reason, host != NULL ? host : "-");
+			break;
+	}
+	X509_STORE_CTX_set_error(ctx, X509_V_ERR_APPLICATION_VERIFICATION);
+	return 0;
+}
+
+// Reconnects once the pending server certificate check is done. Keyed on the agent like the retry
+// timer, so a connection that comes up meanwhile cancels it.
+static void MeshServer_OpenFrameTlsWait(void *object)
+{
+	MeshAgentHostContainer *agent = (MeshAgentHostContainer*)object;
+	if (OpenFrameTlsCheck_Running())
+	{
+		agent->retryTimerPending = 1;
+		ILibLifeTime_AddEx(ILibGetBaseTimer(agent->chain), agent, 250, (ILibLifeTime_OnCallback)MeshServer_OpenFrameTlsWait, NULL);
+		return;
+	}
+	MeshServer_ConnectEx(agent);
+}
 #endif
 
 void MeshServer_OnResponse(ILibWebClient_StateObject WebStateObject, int InterruptFlag, struct packetheader *header, char *bodyBuffer, int *beginPointer, int endPointer, ILibWebClient_ReceiveStatus recvStatus, void *user1, void *user2, int *PAUSE)
@@ -3948,6 +3994,25 @@ void MeshServer_OnResponse(ILibWebClient_StateObject WebStateObject, int Interru
 		ILibMemory_Free(agent->controlChannelRequest);
 		agent->controlChannelRequest = NULL;
 	}
+
+#ifndef MICROSTACK_NOTLS
+	// A handshake aborted to wait for the server certificate check is no failure: no backoff, no
+	// failure lines; reconnect once the check is done.
+	if (header == NULL && agent->openFrameTlsPending != 0)
+	{
+		agent->openFrameTlsPending = 0;
+		agent->serverAuthState = 0;
+		agent->controlChannel = NULL;
+		agent->serverConnectionState = 0;
+		if (agent->retryTimerPending == 0)
+		{
+			printf("Connection: waiting for the OS check of the server certificate (attempt=%s)\n", agent->connectAttemptId);
+			agent->retryTimerPending = 1;
+			ILibLifeTime_AddEx(ILibGetBaseTimer(agent->chain), agent, 250, (ILibLifeTime_OnCallback)MeshServer_OpenFrameTlsWait, NULL);
+		}
+		return;
+	}
+#endif
 
 	// Look at the various connection states and handle data if needed
 	switch (recvStatus)
@@ -4019,18 +4084,6 @@ void MeshServer_OnResponse(ILibWebClient_StateObject WebStateObject, int Interru
 			}
 
 #ifndef MICROSTACK_NOTLS
-			if (agent->openFrameMode)
-			{
-				// Server TLS check, release 1: log only. The connection goes on whatever the verdict.
-				char *tlsHost = NULL, *tlsPath = NULL;
-				unsigned short tlsPort = 0;
-				if (ILibParseUri(agent->serveruri, &tlsHost, &tlsPort, &tlsPath, NULL) == ILibParseUriResult_TLS)
-				{
-					OpenFrameTlsCheck_Observe(ILibWebClient_SslGetCerts(WebStateObject), tlsHost, MeshServer_OpenFrameTlsCheck_Log);
-				}
-				free(tlsHost);
-				free(tlsPath);
-			}
 			X509* peer = ILibWebClient_SslGetCert(WebStateObject);
 			agent->serverAuthState = 0; // We are not authenticated. Bitmask: 1 = Server Auth, 2 = Agent Auth.
 			agent->serverConnectionState = 2;
@@ -4330,6 +4383,10 @@ void MeshServer_ConnectEx(MeshAgentHostContainer *agent)
 		|| agent->controlChannel != NULL          // covers the pong-timeout window (controlChannel NULLed before state clears)
 		|| agent->controlChannelRequest != NULL)  // covers the in-flight-request window before state is set to 1
 	{ return; }
+#ifndef MICROSTACK_NOTLS
+	agent->openFrameTlsPending = 0;
+	agent->openFrameServerRefused = 0;
+#endif
 
 	len = ILibSimpleDataStore_Get(agent->masterDb, "MeshServer", ILibScratchPad2, sizeof(ILibScratchPad2));
 
@@ -4484,6 +4541,16 @@ void MeshServer_ConnectEx(MeshAgentHostContainer *agent)
 	}
 #ifndef MICROSTACK_NOTLS
 	ILibParseUriResult result = ILibParseUri(serverUrl, &host, &port, &path, useproxy ? NULL : &meshServer);
+	// OpenFrame mode sends the agent token in the upgrade request: only over TLS the OS verifies.
+	if (agent->openFrameMode && OpenFrameTlsCheck_Supported()
+		&& (result != ILibParseUriResult_TLS || agent->openFrameTlsEnforced == 0))
+	{
+		printf("Connection FAILED: TLS verification failed (%s, host=%s)\n",
+			result != ILibParseUriResult_TLS ? "server URL is not wss://" : "the check could not be set up", host != NULL ? host : "-");
+		free(host); free(path);
+		MeshServer_Connect(agent);
+		return;
+	}
 #else
 	ILibParseUri(serverUrl, &host, &port, &path, &meshServer);
 #endif
@@ -5534,6 +5601,8 @@ int MeshAgent_AgentMode(MeshAgentHostContainer *agentHost, int paramLen, char **
 	if (agentHost->openFrameMode)
 	{
 		ILibSimpleDataStore_Cached(agentHost->masterDb, "openframe-mode", (int)sizeof("openframe-mode") - 1, "1", 1);
+		// OpenFrame mode never skips server authentication; drop a hash older versions saved (CU-17tkuw698jx).
+		ILibSimpleDataStore_DeleteEx(agentHost->masterDb, "ServerTlsCertHash", 17);
 	}
 	if (agentHost->openFrameSecret != NULL)
 	{
@@ -6104,6 +6173,18 @@ int MeshAgent_AgentMode(MeshAgentHostContainer *agentHost, int paramLen, char **
 	} else {
 		// We have a TLS certificate, use it for HTTPS client side auth (not super useful).
 		ILibWebClient_EnableHTTPS(agentHost->httpClientManager, &(agentHost->selftlscert), agentHost->selfcert.x509, ValidateMeshServer);
+	}
+	if (agentHost->openFrameMode)
+	{
+		if (!OpenFrameTlsCheck_Supported())
+		{
+			printf("OpenFrame TLS check: not supported on this platform, any server certificate is accepted\n");
+		}
+		else
+		{
+			// Without it MeshServer_ConnectEx refuses to connect.
+			agentHost->openFrameTlsEnforced = (ILibWebClient_SetCertVerify(agentHost->httpClientManager, MeshServer_OpenFrameVerifyServer, agentHost) == 0);
+		}
 	}
 #endif
 

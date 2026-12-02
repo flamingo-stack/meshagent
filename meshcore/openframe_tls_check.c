@@ -1,5 +1,5 @@
 /*
-OpenFrame: log-only check of the control channel's server certificate. See openframe_tls_check.h.
+OpenFrame: the OS verdict on the control channel's server certificate. See openframe_tls_check.h.
 */
 
 #ifndef MICROSTACK_NOTLS
@@ -30,46 +30,54 @@ OpenFrame: log-only check of the control channel's server certificate. See openf
 
 #define OPENFRAME_TLS_CHECK_HOST_MAX 256
 #define OPENFRAME_TLS_CHECK_MAX_CERTS 10
-#define OPENFRAME_TLS_CHECK_REASON_MAX 64
+#define OPENFRAME_TLS_CHECK_CACHE_SIZE 8
 #define OPENFRAME_TLS_CHECK_LINE_MAX 512
-
-typedef enum
-{
-	OpenFrameTlsCheck_Trusted = 0,
-	OpenFrameTlsCheck_NotTrusted = 1,
-	OpenFrameTlsCheck_Error = 2
-} OpenFrameTlsCheck_Verdict;
-
-typedef struct OpenFrameTlsCheck_Pair
-{
-	char host[OPENFRAME_TLS_CHECK_HOST_MAX];
-	unsigned char leaf[32];		// SHA-256 of the leaf certificate
-} OpenFrameTlsCheck_Pair;
 
 typedef struct OpenFrameTlsCheck_Job
 {
-	OpenFrameTlsCheck_LogSink log;
+	OpenFrameTlsCheck_LogSink log;	// NULL: the verdict is not logged
+	unsigned char key[32];			// SHA-256 of the host and the chain, the cache key
 	char host[OPENFRAME_TLS_CHECK_HOST_MAX];
-	char leafHex[17];			// first 8 bytes of the leaf SHA-256, to tell certificates apart in the log
+	char leafHex[17];				// first 8 bytes of the leaf SHA-256, to tell certificates apart in the log
 	int count;
 	unsigned char *der[OPENFRAME_TLS_CHECK_MAX_CERTS];
 	int derLen[OPENFRAME_TLS_CHECK_MAX_CERTS];
+	unsigned long long started;
+	unsigned long long validMs;		// time left until the leaf's notAfter when the job was made
+	// Written by the worker before it sets done, read by the chain thread once done is set.
+	OpenFrameTlsCheck_Verdict verdict;
+	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
+	// 0 running, 1 done (the chain thread owns the job), 2 abandoned (the worker frees it).
+#ifdef WIN32
+	volatile LONG done;
+#else
+	int done;
+#endif
 } OpenFrameTlsCheck_Job;
 
-// Touched only on the chain thread (OpenFrameTlsCheck_Observe).
-static OpenFrameTlsCheck_Pair g_openframeTlsPairs[OPENFRAME_TLS_CHECK_MAX_PAIRS];
-static int g_openframeTlsPairCount = 0;
-static int g_openframeTlsLimitLogged = 0;
+typedef struct OpenFrameTlsCheck_Entry
+{
+	int used;
+	unsigned char key[32];
+	OpenFrameTlsCheck_Verdict verdict;
+	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
+	unsigned long long expires;
+} OpenFrameTlsCheck_Entry;
 
-// Set by the chain thread, cleared by the worker when its check is done.
+// Touched only on the chain thread. The worker touches only its own job until it sets done.
+static OpenFrameTlsCheck_Job *g_openframeTlsJob = NULL;
+static OpenFrameTlsCheck_Entry g_openframeTlsCache[OPENFRAME_TLS_CHECK_CACHE_SIZE];
+static int g_openframeTlsLogged = 0;
+static int g_openframeTlsPendingStreak = 0;	// Pendings in a row after a wait; each doubles the next wait, up to 8x
+
+// Both return 1 when the job moved from running to the given state; the full barrier orders the
+// worker's writes before done = 1.
 #ifdef WIN32
-static volatile LONG g_openframeTlsBusy = 0;
-#define OPENFRAME_TLS_BUSY_TRY_SET() (InterlockedCompareExchange(&g_openframeTlsBusy, 1, 0) == 0)
-#define OPENFRAME_TLS_BUSY_CLEAR() InterlockedExchange(&g_openframeTlsBusy, 0)
+#define OPENFRAME_TLS_JOB_FINISH(job, state) (InterlockedCompareExchange(&(job)->done, (state), 0) == 0)
+#define OPENFRAME_TLS_JOB_IS_DONE(job) (InterlockedCompareExchange(&(job)->done, 0, 0) == 1)
 #else
-static volatile int g_openframeTlsBusy = 0;
-#define OPENFRAME_TLS_BUSY_TRY_SET() __sync_bool_compare_and_swap(&g_openframeTlsBusy, 0, 1)
-#define OPENFRAME_TLS_BUSY_CLEAR() __sync_lock_release(&g_openframeTlsBusy)
+#define OPENFRAME_TLS_JOB_FINISH(job, state) __sync_bool_compare_and_swap(&(job)->done, 0, (state))
+#define OPENFRAME_TLS_JOB_IS_DONE(job) (__atomic_load_n(&(job)->done, __ATOMIC_ACQUIRE) == 1)
 #endif
 
 static unsigned long long OpenFrameTlsCheck_NowMs(void)
@@ -80,6 +88,16 @@ static unsigned long long OpenFrameTlsCheck_NowMs(void)
 	struct timespec ts;
 	if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) { return 0; }
 	return ((unsigned long long)ts.tv_sec * 1000ULL) + ((unsigned long long)ts.tv_nsec / 1000000ULL);
+#endif
+}
+
+static void OpenFrameTlsCheck_SleepBriefly(void)
+{
+#ifdef WIN32
+	Sleep(5);
+#else
+	struct timespec ts = { 0, 5 * 1000 * 1000 };
+	nanosleep(&ts, NULL);
 #endif
 }
 
@@ -272,36 +290,38 @@ done:
 
 static void OpenFrameTlsCheck_Run(OpenFrameTlsCheck_Job *job)
 {
-	char reason[OPENFRAME_TLS_CHECK_REASON_MAX];
 	char line[OPENFRAME_TLS_CHECK_LINE_MAX];
 	OpenFrameTlsCheck_Verdict verdict = OpenFrameTlsCheck_Error;
 	unsigned long long started = OpenFrameTlsCheck_NowMs();
-	unsigned long long elapsed;
 
-	reason[0] = 0;
+	job->reason[0] = 0;
 #if defined(WIN32) && defined(_MSC_VER)
 	__try
 	{
-		verdict = OpenFrameTlsCheck_VerifyOs(job, reason, sizeof(reason));
+		verdict = OpenFrameTlsCheck_VerifyOs(job, job->reason, sizeof(job->reason));
 	}
 	__except (EXCEPTION_EXECUTE_HANDLER)
 	{
 		verdict = OpenFrameTlsCheck_Error;
-		snprintf(reason, sizeof(reason), "exception 0x%08lx", (unsigned long)GetExceptionCode());
+		snprintf(job->reason, sizeof(job->reason), "exception 0x%08lx", (unsigned long)GetExceptionCode());
 	}
 #else
-	verdict = OpenFrameTlsCheck_VerifyOs(job, reason, sizeof(reason));
+	verdict = OpenFrameTlsCheck_VerifyOs(job, job->reason, sizeof(job->reason));
 #endif
-	elapsed = OpenFrameTlsCheck_NowMs() - started;
+	job->verdict = verdict;
 
-	snprintf(line, sizeof(line), "OpenFrame TLS check: %s (host=%s, leaf=%s, chain=%d%s%s, %llu ms)",
-		verdict == OpenFrameTlsCheck_Trusted ? "server certificate trusted by the OS"
-		: verdict == OpenFrameTlsCheck_NotTrusted ? "server certificate NOT trusted by the OS, an enforcing agent would refuse this server"
-		: "could not evaluate the server certificate",
-		job->host, job->leafHex, job->count, reason[0] != 0 ? ", reason=" : "", reason, elapsed);
-	job->log(line);
-	OpenFrameTlsCheck_FreeJob(job);
-	OPENFRAME_TLS_BUSY_CLEAR();
+	if (job->log != NULL)
+	{
+		snprintf(line, sizeof(line), "OpenFrame TLS check: %s (host=%s, leaf=%s, chain=%d%s%s, %llu ms)",
+			verdict == OpenFrameTlsCheck_Trusted ? "server certificate trusted by the OS"
+			: verdict == OpenFrameTlsCheck_NotTrusted ? "server certificate NOT trusted by the OS"
+			: "could not evaluate the server certificate",
+			job->host, job->leafHex, job->count, job->reason[0] != 0 ? ", reason=" : "", job->reason,
+			OpenFrameTlsCheck_NowMs() - started);
+		job->log(line);
+	}
+	// From here the chain thread owns the job, unless it gave up on it.
+	if (!OPENFRAME_TLS_JOB_FINISH(job, 1)) { OpenFrameTlsCheck_FreeJob(job); }
 }
 
 #ifdef WIN32
@@ -336,78 +356,219 @@ static int OpenFrameTlsCheck_StartWorker(OpenFrameTlsCheck_Job *job)
 }
 #endif
 
-void OpenFrameTlsCheck_Observe(STACK_OF(X509) *chain, const char *host, OpenFrameTlsCheck_LogSink log)
+// Moves a finished check's verdict into the cache and frees the job.
+static void OpenFrameTlsCheck_Collect(unsigned long long now)
+{
+	OpenFrameTlsCheck_Job *job = g_openframeTlsJob;
+	OpenFrameTlsCheck_Entry *slot = NULL;
+	int i;
+
+	if (job == NULL || !OPENFRAME_TLS_JOB_IS_DONE(job)) { return; }
+	g_openframeTlsJob = NULL;
+
+	// The entry for this key, else a free or expired one, else the one closest to expiry.
+	for (i = 0; i < OPENFRAME_TLS_CHECK_CACHE_SIZE && slot == NULL; ++i)
+	{
+		if (g_openframeTlsCache[i].used && memcmp(g_openframeTlsCache[i].key, job->key, sizeof(job->key)) == 0) { slot = &g_openframeTlsCache[i]; }
+	}
+	for (i = 0; i < OPENFRAME_TLS_CHECK_CACHE_SIZE && slot == NULL; ++i)
+	{
+		if (!g_openframeTlsCache[i].used || g_openframeTlsCache[i].expires <= now) { slot = &g_openframeTlsCache[i]; }
+	}
+	if (slot == NULL)
+	{
+		slot = &g_openframeTlsCache[0];
+		for (i = 1; i < OPENFRAME_TLS_CHECK_CACHE_SIZE; ++i)
+		{
+			if (g_openframeTlsCache[i].expires < slot->expires) { slot = &g_openframeTlsCache[i]; }
+		}
+	}
+
+	slot->used = 1;
+	memcpy(slot->key, job->key, sizeof(slot->key));
+	slot->verdict = job->verdict;
+	memcpy(slot->reason, job->reason, sizeof(slot->reason));
+	// A trusted verdict never outlives the leaf certificate.
+	// At least 1 s, so the connection that waited for it still finds it.
+	slot->expires = now + (job->verdict != OpenFrameTlsCheck_Trusted ? OPENFRAME_TLS_CHECK_REFUSED_TTL_MS
+		: job->validMs < 1000ULL ? 1000ULL
+		: job->validMs < OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS ? job->validMs : OPENFRAME_TLS_CHECK_TRUSTED_TTL_MS);
+	OpenFrameTlsCheck_FreeJob(job);
+}
+
+static int OpenFrameTlsCheck_Lookup(const unsigned char *key, unsigned long long now, OpenFrameTlsCheck_Verdict *verdict, char *reason, size_t reasonLen)
+{
+	int i;
+	for (i = 0; i < OPENFRAME_TLS_CHECK_CACHE_SIZE; ++i)
+	{
+		OpenFrameTlsCheck_Entry *e = &g_openframeTlsCache[i];
+		if (e->used && e->expires > now && memcmp(e->key, key, sizeof(e->key)) == 0)
+		{
+			*verdict = e->verdict;
+			snprintf(reason, reasonLen, "%s", e->reason);
+			return 1;
+		}
+	}
+	return 0;
+}
+
+static int OpenFrameTlsCheck_AddDer(OpenFrameTlsCheck_Job *job, X509 *cert)
+{
+	unsigned char *out;
+	int len = i2d_X509(cert, NULL);
+	if (len <= 0 || (job->der[job->count] = (unsigned char*)malloc((size_t)len)) == NULL) { return 0; }
+	out = job->der[job->count];
+	if (i2d_X509(cert, &out) != len) { free(job->der[job->count]); job->der[job->count] = NULL; return 0; }
+	job->derLen[job->count++] = len;
+	return 1;
+}
+
+// The cache key: the host and every certificate, each length-prefixed.
+static int OpenFrameTlsCheck_Key(OpenFrameTlsCheck_Job *job)
+{
+	EVP_MD_CTX *md = EVP_MD_CTX_new();
+	unsigned int keyLen = 0;
+	int ok, i;
+	if (md == NULL) { return 0; }
+	ok = EVP_DigestInit_ex(md, EVP_sha256(), NULL) == 1
+		&& EVP_DigestUpdate(md, job->host, strlen(job->host) + 1) == 1;
+	for (i = 0; ok && i < job->count; ++i)
+	{
+		unsigned char len[4] = { (unsigned char)(job->derLen[i] >> 24), (unsigned char)(job->derLen[i] >> 16), (unsigned char)(job->derLen[i] >> 8), (unsigned char)job->derLen[i] };
+		ok = EVP_DigestUpdate(md, len, sizeof(len)) == 1 && EVP_DigestUpdate(md, job->der[i], (size_t)job->derLen[i]) == 1;
+	}
+	ok = ok && EVP_DigestFinal_ex(md, job->key, &keyLen) == 1 && keyLen == sizeof(job->key);
+	EVP_MD_CTX_free(md);
+	return ok;
+}
+
+// Copies the certificates and the host into a new job; NULL on bad input or no memory (reason says which).
+static OpenFrameTlsCheck_Job* OpenFrameTlsCheck_NewJob(X509 *leaf, STACK_OF(X509) *others, const char *host, char *reason, size_t reasonLen)
 {
 	OpenFrameTlsCheck_Job *job;
-	X509 *leaf;
 	unsigned char fingerprint[32];
 	unsigned int fingerprintLen = 0;
-	size_t hostLen;
-	int certCount, i;
+	size_t hostLen = (host != NULL) ? strlen(host) : 0;
+	int i, days = 0, seconds = 0;
 
-	if (log == NULL || host == NULL) { return; }
-	hostLen = strlen(host);
-	if (hostLen == 0 || hostLen >= OPENFRAME_TLS_CHECK_HOST_MAX) { return; }
-
-	if (chain == NULL || sk_X509_num(chain) < 1) { return; }
-	leaf = sk_X509_value(chain, 0);
-	if (leaf == NULL) { return; }
-	if (X509_digest(leaf, EVP_sha256(), fingerprint, &fingerprintLen) != 1 || fingerprintLen != sizeof(fingerprint)) { return; }
-
-	for (i = 0; i < g_openframeTlsPairCount; ++i)
+	if (leaf == NULL) { snprintf(reason, reasonLen, "no server certificate"); return NULL; }
+	if (hostLen == 0 || hostLen >= OPENFRAME_TLS_CHECK_HOST_MAX) { snprintf(reason, reasonLen, "no host name"); return NULL; }
+	if (X509_digest(leaf, EVP_sha256(), fingerprint, &fingerprintLen) != 1 || fingerprintLen != sizeof(fingerprint))
 	{
-		if (strcmp(g_openframeTlsPairs[i].host, host) == 0 && memcmp(g_openframeTlsPairs[i].leaf, fingerprint, sizeof(fingerprint)) == 0) { return; }
-	}
-	if (g_openframeTlsPairCount >= OPENFRAME_TLS_CHECK_MAX_PAIRS)
-	{
-		if (g_openframeTlsLimitLogged == 0)
-		{
-			char line[160];
-			g_openframeTlsLimitLogged = 1;
-			snprintf(line, sizeof(line), "OpenFrame TLS check: %d server certificates checked, further checks skipped until the agent restarts", OPENFRAME_TLS_CHECK_MAX_PAIRS);
-			log(line);
-		}
-		return;
+		snprintf(reason, reasonLen, "leaf certificate not hashed");
+		return NULL;
 	}
 
-	// One check at a time. A connection made meanwhile is checked on a later reconnect.
-	if (!OPENFRAME_TLS_BUSY_TRY_SET()) { return; }
-
-	job = (OpenFrameTlsCheck_Job*)calloc(1, sizeof(OpenFrameTlsCheck_Job));
-	if (job == NULL) { OPENFRAME_TLS_BUSY_CLEAR(); return; }
-	job->log = log;
+	if ((job = (OpenFrameTlsCheck_Job*)calloc(1, sizeof(OpenFrameTlsCheck_Job))) == NULL) { snprintf(reason, reasonLen, "out of memory"); return NULL; }
 	memcpy(job->host, host, hostLen + 1);
+	if (ASN1_TIME_diff(&days, &seconds, NULL, X509_get0_notAfter(leaf)) == 1 && (days > 0 || (days == 0 && seconds > 0)))
+	{
+		job->validMs = ((unsigned long long)days * 86400ULL + (unsigned long long)seconds) * 1000ULL;
+	}
 	for (i = 0; i < 8; ++i) { snprintf(job->leafHex + (i * 2), 3, "%02x", fingerprint[i]); }
 
-	certCount = sk_X509_num(chain);
-	if (certCount > OPENFRAME_TLS_CHECK_MAX_CERTS) { certCount = OPENFRAME_TLS_CHECK_MAX_CERTS; }
-	for (i = 0; i < certCount; ++i)
+	if (!OpenFrameTlsCheck_AddDer(job, leaf)) { snprintf(reason, reasonLen, "leaf certificate not encoded"); OpenFrameTlsCheck_FreeJob(job); return NULL; }
+	for (i = 0; others != NULL && i < sk_X509_num(others) && job->count < OPENFRAME_TLS_CHECK_MAX_CERTS; ++i)
 	{
-		X509 *cert = sk_X509_value(chain, i);
-		unsigned char *out;
-		int len = (cert != NULL) ? i2d_X509(cert, NULL) : 0;
-		if (len <= 0) { break; }
-		if ((job->der[i] = (unsigned char*)malloc((size_t)len)) == NULL) { break; }
-		out = job->der[i];
-		if (i2d_X509(cert, &out) != len) { free(job->der[i]); job->der[i] = NULL; break; }
-		job->derLen[i] = len;
-		job->count = i + 1;
+		X509 *cert = sk_X509_value(others, i);
+		// An intermediate that cannot be copied is left out; the OS check then fails or fetches it.
+		if (cert != NULL && X509_cmp(cert, leaf) != 0) { OpenFrameTlsCheck_AddDer(job, cert); }
 	}
-	if (job->count == 0) { OpenFrameTlsCheck_FreeJob(job); OPENFRAME_TLS_BUSY_CLEAR(); return; }
+	if (!OpenFrameTlsCheck_Key(job)) { snprintf(reason, reasonLen, "chain not hashed"); OpenFrameTlsCheck_FreeJob(job); return NULL; }
+	return job;
+}
 
-	// Recorded before the worker starts, so a pair whose check cannot start is not retried on every reconnect.
-	memcpy(g_openframeTlsPairs[g_openframeTlsPairCount].host, host, hostLen + 1);
-	memcpy(g_openframeTlsPairs[g_openframeTlsPairCount].leaf, fingerprint, sizeof(fingerprint));
-	++g_openframeTlsPairCount;
+int OpenFrameTlsCheck_Supported(void)
+{
+	return 1;
+}
 
-	if (!OpenFrameTlsCheck_StartWorker(job)) { OpenFrameTlsCheck_FreeJob(job); OPENFRAME_TLS_BUSY_CLEAR(); }
+int OpenFrameTlsCheck_Running(void)
+{
+	unsigned long long now = OpenFrameTlsCheck_NowMs();
+	OpenFrameTlsCheck_Collect(now);
+	return g_openframeTlsJob != NULL && (now - g_openframeTlsJob->started) < OPENFRAME_TLS_CHECK_OVERDUE_MS;
+}
+
+OpenFrameTlsCheck_Verdict OpenFrameTlsCheck_Verify(X509 *leaf, STACK_OF(X509) *others, const char *host, char *reason, size_t reasonLen, OpenFrameTlsCheck_LogSink log)
+{
+	OpenFrameTlsCheck_Verdict verdict = OpenFrameTlsCheck_Error;
+	OpenFrameTlsCheck_Job *job;
+	unsigned char key[32];
+	unsigned long long now, waitStart;
+
+	if (reason == NULL || reasonLen == 0) { return OpenFrameTlsCheck_Error; }
+	reason[0] = 0;
+	if ((job = OpenFrameTlsCheck_NewJob(leaf, others, host, reason, reasonLen)) == NULL) { return OpenFrameTlsCheck_Error; }
+	memcpy(key, job->key, sizeof(key));
+
+	now = OpenFrameTlsCheck_NowMs();
+	OpenFrameTlsCheck_Collect(now);
+	if (OpenFrameTlsCheck_Lookup(key, now, &verdict, reason, reasonLen)) { OpenFrameTlsCheck_FreeJob(job); g_openframeTlsPendingStreak = 0; return verdict; }
+
+	// A hung check is given up: its worker frees it whenever it returns, and a new check starts.
+	if (g_openframeTlsJob != NULL && (now - g_openframeTlsJob->started) >= OPENFRAME_TLS_CHECK_OVERDUE_MS)
+	{
+		if (OPENFRAME_TLS_JOB_FINISH(g_openframeTlsJob, 2)) { g_openframeTlsJob = NULL; }
+		else { OpenFrameTlsCheck_Collect(now); }
+		if (OpenFrameTlsCheck_Lookup(key, now, &verdict, reason, reasonLen)) { OpenFrameTlsCheck_FreeJob(job); g_openframeTlsPendingStreak = 0; return verdict; }
+	}
+
+	if (g_openframeTlsJob != NULL)
+	{
+		// One check at a time. Wait only for a check of this very chain.
+		int same = memcmp(g_openframeTlsJob->key, key, sizeof(key)) == 0;
+		OpenFrameTlsCheck_FreeJob(job);
+		if (!same) { return OpenFrameTlsCheck_Pending; }
+	}
+	else
+	{
+		job->started = now;
+		if (log != NULL && g_openframeTlsLogged < OPENFRAME_TLS_CHECK_MAX_LOGGED)
+		{
+			job->log = log;
+			++g_openframeTlsLogged;
+		}
+		else if (log != NULL && g_openframeTlsLogged == OPENFRAME_TLS_CHECK_MAX_LOGGED)
+		{
+			char line[160];
+			++g_openframeTlsLogged;
+			snprintf(line, sizeof(line), "OpenFrame TLS check: %d verdicts logged, further ones are not logged until the agent restarts", OPENFRAME_TLS_CHECK_MAX_LOGGED);
+			log(line);
+		}
+		if (!OpenFrameTlsCheck_StartWorker(job)) { OpenFrameTlsCheck_FreeJob(job); snprintf(reason, reasonLen, "check not started"); return OpenFrameTlsCheck_Error; }
+		g_openframeTlsJob = job;
+	}
+
+	// Usually done in tens of milliseconds; a slow one finishes in the background. A server that sends a
+	// new leaf on every connection (a TLS inspection proxy) never hits the cache, so after each Pending the
+	// next wait doubles, up to 8x, instead of retrying forever.
+	waitStart = OpenFrameTlsCheck_NowMs();
+	while (!OPENFRAME_TLS_JOB_IS_DONE(g_openframeTlsJob) && (OpenFrameTlsCheck_NowMs() - waitStart) < (OPENFRAME_TLS_CHECK_WAIT_MS << g_openframeTlsPendingStreak)) { OpenFrameTlsCheck_SleepBriefly(); }
+	now = OpenFrameTlsCheck_NowMs();
+	OpenFrameTlsCheck_Collect(now);
+	if (OpenFrameTlsCheck_Lookup(key, now, &verdict, reason, reasonLen)) { g_openframeTlsPendingStreak = 0; return verdict; }
+	if (g_openframeTlsPendingStreak < 3) { ++g_openframeTlsPendingStreak; }
+	return OpenFrameTlsCheck_Pending;
 }
 
 #else
 
-void OpenFrameTlsCheck_Observe(STACK_OF(X509) *chain, const char *host, OpenFrameTlsCheck_LogSink log)
+int OpenFrameTlsCheck_Supported(void)
 {
-	(void)chain; (void)host; (void)log;
+	return 0;
+}
+
+int OpenFrameTlsCheck_Running(void)
+{
+	return 0;
+}
+
+OpenFrameTlsCheck_Verdict OpenFrameTlsCheck_Verify(X509 *leaf, STACK_OF(X509) *others, const char *host, char *reason, size_t reasonLen, OpenFrameTlsCheck_LogSink log)
+{
+	(void)leaf; (void)others; (void)host; (void)log;
+	if (reason != NULL && reasonLen > 0) { snprintf(reason, reasonLen, "unsupported platform"); }
+	return OpenFrameTlsCheck_Error;
 }
 
 #endif
