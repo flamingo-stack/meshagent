@@ -1,0 +1,8 @@
+flowchart TD
+    JavaScript["JavaScript Writable Stream"] -->|"write data"| Duktape["Duktape Context"]
+    Duktape -->|"native bridge"| Stream["Writable Stream State"]
+    Stream -->|"buffer and length"| WriteHandler["Write Sink Callback"]
+    WriteHandler -->|"completion state"| Stream
+    Stream -->|"optional operation"| FlushHandler["Native Flush Callback"]
+    Stream -->|"end notification"| EndHandler["End Sink Callback"]
+    Stream -->|"source association"| Readable["Native Readable Stream"]

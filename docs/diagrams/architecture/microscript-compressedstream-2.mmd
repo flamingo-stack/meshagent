@@ -1,0 +1,23 @@
+classDiagram
+    class ILibDuktape_CompressorStream {
+        duk_context* ctx
+        void* object
+        ILibDuktape_DuplexStream* ds
+        z_stream Z
+        uint32_t crc
+    }
+    class ILibDuktape_DuplexStream {
+        writable input
+        readable output
+        pause and resume callbacks
+        end callback
+    }
+    class z_stream {
+        avail_in
+        next_in
+        avail_out
+        next_out
+        allocator state
+    }
+    ILibDuktape_CompressorStream --> ILibDuktape_DuplexStream : owns
+    ILibDuktape_CompressorStream --> z_stream : maintains

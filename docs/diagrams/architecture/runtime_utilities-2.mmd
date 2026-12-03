@@ -1,0 +1,11 @@
+flowchart LR
+    Source["zutil.c"] --> Guards{"Target and Feature Guards"}
+    Guards --> Standard["Standard Allocation"]
+    Guards --> Turbo["Turbo C 16-bit Allocation"]
+    Guards --> Microsoft["Microsoft 16-bit Allocation"]
+    Guards --> MemoryFallback["Memory Operation Fallbacks"]
+    Standard --> Host["malloc, calloc, and free"]
+    Turbo --> Table["ptr_table and ptr_table_s"]
+    Turbo --> FarMemory["farmalloc and farfree"]
+    Microsoft --> Heap["_halloc and _hfree"]
+    MemoryFallback --> ByteOps["Byte Copy, Compare, and Zero"]

@@ -1,0 +1,17 @@
+flowchart TD
+    Start["Write Data"] --> Valid["Validate Stream And Length"]
+    Valid --> Paused{{"Already Paused?"}}
+    Paused -->|"Yes"| Queue["Copy To Paused Queue"]
+    Paused -->|"No"| Pipes["Dispatch To Pipes"]
+    Pipes --> Native["Native WriteSink"]
+    Pipes --> Script["JavaScript write Method"]
+    Native --> Complete{{"All Writes Complete?"}}
+    Script --> Complete
+    Complete -->|"No"| Pause["Pause Producer"]
+    Complete -->|"Yes"| Listener{{"data Listener Exists?"}}
+    Listener -->|"Yes"| Emit["Emit data"]
+    Listener -->|"No"| Store["Buffer Or Finish"]
+    Queue --> Resume["Wait For Resume"]
+    Pause --> Resume
+    Resume --> Flush["Flush Buffered Data"]
+    Flush --> Pipes

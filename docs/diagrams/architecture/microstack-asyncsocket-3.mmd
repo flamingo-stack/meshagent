@@ -1,0 +1,11 @@
+flowchart TD
+    Connected["Connected Socket"] --> Context["SSL Context Configured"]
+    Context --> Handshake["Nonblocking TLS Handshake"]
+    Handshake -->|"WANT READ or WANT WRITE"| BioQueue["Memory BIO Queue"]
+    BioQueue --> SocketIO["Socket Read and Write"]
+    SocketIO --> Handshake
+    Handshake -->|"Complete"| Encrypted["Encrypted Application Session"]
+    Encrypted --> Decrypt["SSL Read to Receive Buffer"]
+    Encrypted --> Encrypt["SSL Write to Send BIO"]
+    Decrypt --> OnData["OnData Callback"]
+    Encrypt --> BioQueue

@@ -1,0 +1,7 @@
+flowchart LR
+    Name["Extension NID or Name"] --> Lookup["X509V3_EXT_get or X509V3_EXT_get_nid"]
+    Lookup --> Method["X509V3_EXT_METHOD"]
+    Method --> Decode["DER to Typed Value"]
+    Method --> Encode["Typed Value to DER"]
+    Method --> Config["Configuration to Typed Value"]
+    Method --> Text["Typed Value to Text"]

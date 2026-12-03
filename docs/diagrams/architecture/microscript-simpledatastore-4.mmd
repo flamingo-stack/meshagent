@@ -1,0 +1,15 @@
+flowchart TD
+    Start["Script calls Put or Get"] --> Validate["Validate or require key"]
+    Validate --> Context["Resolve context GUID"]
+    Context --> Transform["Transform logical key"]
+    Transform --> NativeCall["Call native datastore API"]
+    NativeCall --> WritePath{{"Write operation?"}}
+    WritePath -->|"yes"| ResultCode["Return native status"]
+    WritePath -->|"no"| Size["Query value size"]
+    Size --> Missing{{"Value exists?"}}
+    Missing -->|"no"| Null["Return null"]
+    Missing -->|"yes"| Buffer["Allocate Duktape buffer"]
+    Buffer --> Read["Read native value"]
+    Read --> Convert{{"Get or GetBuffer?"}}
+    Convert -->|"Get"| String["Call buffer toString"]
+    Convert -->|"GetBuffer"| Raw["Return buffer object"]

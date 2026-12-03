@@ -1,0 +1,10 @@
+flowchart LR
+    Input["Application Input"] --> InBuffer["next_in and avail_in"]
+    InBuffer --> DeflateCall["deflate()"]
+    DeflateCall --> OutBuffer["next_out and avail_out"]
+    OutBuffer --> Compressed["zlib, gzip, or raw deflate bytes"]
+    Compressed --> DecodeInput["inflate() Input"]
+    DecodeInput --> InflateCall["inflate()"]
+    InflateCall --> Plain["Uncompressed Output"]
+    DeflateCall --> Checksum["Adler-32 or CRC-32"]
+    InflateCall --> Checksum

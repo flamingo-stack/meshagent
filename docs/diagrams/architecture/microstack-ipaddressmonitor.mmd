@@ -1,0 +1,9 @@
+flowchart TD
+    Caller["Caller"] -->|"ILibIPAddressMonitor_Create"| Monitor["Address Monitor"]
+    Monitor --> Chain["Microstack Chain"]
+    Monitor --> Platform["Platform Notification Source"]
+    Platform -->|"Address update"| Dispatch["Platform Dispatch"]
+    Dispatch --> Callback["ILibIPAddressMonitor_Handler"]
+    Callback --> Caller
+    Chain -->|"Destroy"| Cleanup["ILibIPAddressMonitor_Destroy"]
+    Cleanup --> Platform

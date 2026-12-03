@@ -1,0 +1,9 @@
+flowchart TD
+    Consumer["Microstack or MeshAgent Consumer"] --> DigestAPI["Digest API"]
+    Consumer --> HmacAPI["HMAC API"]
+    DigestAPI --> Contexts["Algorithm Contexts"]
+    HmacAPI --> Unified["USHA Context"]
+    Unified --> Contexts
+    Contexts --> Result["Digest Bytes"]
+    Result --> Consumer
+    Contexts -.-> NoTls["No TLS or Certificate Handling"]

@@ -1,0 +1,13 @@
+flowchart LR
+    FsPush["ILibDuktape_fs_PUSH"] --> FsMethods["fs Methods"]
+    FsMethods --> DescriptorInfo["Descriptor State"]
+    FsMethods --> ReadState["Read Stream State"]
+    FsMethods --> WriteState["Write Stream State"]
+    FsMethods --> WatchState["Watcher State"]
+    ReadState --> ReadableApi["ILibDuktape_ReadableStream"]
+    WriteState --> WritableApi["ILibDuktape_WritableStream"]
+    WatchState --> Emitter["ILibDuktape_EventEmitter"]
+    DescriptorInfo --> Parsers["ILibParsers Chain And Hashtable"]
+    DescriptorInfo --> ProcessPipe["ILibProcessPipe On Windows"]
+    WatchState --> RemoteLog["ILibRemoteLogging"]
+    FsMethods --> Duktape["Duktape Context And Buffers"]

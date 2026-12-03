@@ -1,0 +1,6 @@
+flowchart TD
+    Input["Length-Bounded Input"] --> Split["ILibParseString Or Advanced Parser"]
+    Split --> Result["parser_result"]
+    Result --> Field["parser_result_field Chain"]
+    Field --> Consume["Read Data And Length"]
+    Consume --> Destroy["ILibDestructParserResults"]

@@ -1,0 +1,12 @@
+flowchart TD
+    Runtime["Duktape Runtime"] --> Loader["Module Search Handler"]
+    Loader --> Events["events Module"]
+    Events --> Emitter["EventEmitter Object"]
+    Emitter --> Registry["Event Table"]
+    Emitter --> ReturnTable["Last Return Value Table"]
+    Emitter --> Lifecycle["Finalizer and Reference Tracking"]
+    Emitter --> Forwarding["Event Forwarding"]
+    Emitter --> Moderation["Moderated Callback"]
+    Emitter --> Helpers["Duktape Helpers and Polyfills"]
+    Registry --> Descriptor["Listener Descriptor"]
+    Descriptor --> EmitStruct["ILibDuktape_EventEmitter_EmitStruct"]

@@ -1,0 +1,8 @@
+flowchart LR
+    Read["Read stream.buffer"] --> Getter["buffer Getter"]
+    Getter --> State["Native Stream State"]
+    State --> Storage["Backing Dynamic Buffer"]
+    State --> Length["bufferLen"]
+    Storage --> View["Buffer View"]
+    Length --> View
+    View --> Caller["Accumulated Bytes"]

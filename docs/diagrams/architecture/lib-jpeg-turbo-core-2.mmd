@@ -1,0 +1,9 @@
+flowchart TD
+    CStart["jpeg_start_compress"] --> Source["Input Scanlines or Raw Samples"]
+    Source --> Convert["Color Converter"]
+    Convert --> Downsample["Downsampler"]
+    Downsample --> ForwardDct["Forward DCT and Quantization"]
+    ForwardDct --> Coeff["Coefficient Controller"]
+    Coeff --> Entropy["Huffman or Arithmetic Encoder"]
+    Entropy --> Markers["Marker Writer"]
+    Markers --> Output["Compressed JPEG Stream"]

@@ -1,0 +1,9 @@
+flowchart LR
+    Key["AES_KEY"] --> Block["AES block callback"]
+    Block --> CBC["CBC and CTS"]
+    Block --> CFB["CFB and OFB"]
+    Block --> CTR["CTR"]
+    Block --> GCM["GCM authentication"]
+    Block --> CCM["CCM authentication"]
+    Block --> Wrap["Key wrap"]
+    Key --> XTS["XTS with tweak key"]

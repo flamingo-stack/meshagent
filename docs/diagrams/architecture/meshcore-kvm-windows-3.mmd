@@ -1,7 +1,19 @@
-flowchart LR
-    Desktop["Desktop Buffer"] --> Split["Tile Grid"]
-    Split --> TileCRC["Compute CRC"]
-    TileCRC --> Compare["Compare with Previous"]
-    Compare -->|"Changed"| Encode["JPEG Encode"]
-    Encode --> Send["writeHandler()"]
-    Compare -->|"Unchanged"| Skip["Skip Tile"]
+flowchart TD
+    Poll["Poll Windows desktop"] --> Context["Check desktop and monitors"]
+    Context --> Reset["Mark all tiles as TILE_TODO"]
+    Reset --> Cursor["Drain cursor and key-state events"]
+    Cursor --> Snapshot["Capture desktop bitmap"]
+    Snapshot --> Tile["Read one tile"]
+    Tile --> CRC{{"Tile changed?"}}
+    CRC -->|"No"| Skip["Mark or keep tile unsent"]
+    CRC -->|"Yes"| Encode["Compress tile"]
+    Encode --> Send["Write encoded tile"]
+    Send --> Status{{"Write complete?"}}
+    Status -->|"Incomplete"| Pause["Pause capture"]
+    Status -->|"Error"| Stop["Stop session"]
+    Status -->|"Complete"| Next["Process next tile"]
+    Skip --> Next
+    Next --> More{{"More tiles?"}}
+    More -->|"Yes"| Tile
+    More -->|"No"| Delay["Wait for frame interval"]
+    Delay --> Poll

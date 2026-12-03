@@ -1,0 +1,14 @@
+flowchart LR
+    Input["Certificate Input"] --> Choice{"Input Format"}
+    Choice -->|"PEM File"| PemFile["util_from_pem"]
+    Choice -->|"PEM Text"| PemString["util_from_pem_string"]
+    Choice -->|"PKCS#12 Bytes"| P12In["util_from_p12"]
+    Choice -->|"DER Certificate Bytes"| CerIn["util_from_cer"]
+    Choice -->|"PKCS#7 Bytes"| Pkcs7["util_from_pkcs7b_string"]
+    PemFile --> Cert["util_cert"]
+    PemString --> Cert
+    P12In --> Cert
+    CerIn --> Cert
+    Cert --> P12Out["util_to_p12"]
+    Cert --> CerOut["util_to_cer"]
+    Cert --> Print["util_printcert or util_printcert_pk"]

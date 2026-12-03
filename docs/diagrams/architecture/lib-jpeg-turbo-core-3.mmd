@@ -1,0 +1,10 @@
+flowchart TD
+    Input["Compressed JPEG Stream"] --> Marker["Marker Reader and Input Controller"]
+    Marker --> Entropy["Huffman or Arithmetic Decoder"]
+    Entropy --> Coeff["Coefficient Controller"]
+    Coeff --> InverseDct["Inverse DCT and Dequantization"]
+    InverseDct --> Main["Main Sample Buffer Controller"]
+    Main --> Upsample["Upsampler"]
+    Upsample --> Convert["Color Deconverter"]
+    Convert --> Quantize["Optional Color Quantizer"]
+    Quantize --> Scanlines["Application Scanlines or Raw Samples"]

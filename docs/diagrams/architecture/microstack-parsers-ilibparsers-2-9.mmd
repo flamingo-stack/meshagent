@@ -1,0 +1,9 @@
+sequenceDiagram
+    participant Owner
+    participant Lifetime
+    participant Chain
+    Owner->>Lifetime: Register callback and delay
+    Lifetime->>Chain: Install timer deadline
+    Chain-->>Lifetime: Timer becomes due
+    Lifetime-->>Owner: Invoke callback on chain thread
+    Owner->>Lifetime: Remove, reschedule, or flush event

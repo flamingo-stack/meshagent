@@ -1,0 +1,9 @@
+flowchart TD
+    Loader["Dynamic Engine Loader"] --> Version["Version Check"]
+    Version --> Decision{{"Compatible?"}}
+    Decision -->|"No"| Reject["Reject Library"]
+    Decision -->|"Yes"| Memory["Pass Memory Callbacks"]
+    Memory --> Bind["Call bind_engine"]
+    Bind --> Configure["Populate ENGINE Structure"]
+    Configure --> Ready["Register or Initialize Engine"]
+    Bind -->|"Failure"| Rollback["Restore State and Unload"]

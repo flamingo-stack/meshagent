@@ -1,0 +1,13 @@
+flowchart TD
+    Request["zcalloc request"] --> Size{"Buffer below 65520 bytes?"}
+    Size -->|"Yes"| Direct["Call farmalloc with requested size"]
+    Size -->|"No"| Extra["Call farmalloc with 16 extra bytes"]
+    Direct --> Usable{"Pointer has nonzero offset?"}
+    Usable -->|"Yes"| ReturnDirect["Return pointer directly"]
+    Usable -->|"No"| Capacity["Check table capacity"]
+    Extra --> Capacity
+    Capacity -->|"Full or allocation failed"| Null["Return NULL"]
+    Capacity -->|"Available"| Record["Record org_ptr"]
+    Record --> Normalize["Normalize pointer to segment:0"]
+    Normalize --> Save["Record new_ptr and advance next_ptr"]
+    Save --> ReturnNormalized["Return normalized pointer"]

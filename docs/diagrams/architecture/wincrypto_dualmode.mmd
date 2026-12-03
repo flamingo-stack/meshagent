@@ -1,0 +1,8 @@
+flowchart LR
+    Build["Windows Build"] --> Bitness{"Target Architecture"}
+    Bitness -->|"64-bit"| CNG["Windows CNG"]
+    Bitness -->|"32-bit"| CAPI["Windows CAPI"]
+    CNG --> Provider["Platform Crypto Provider, then Software Provider"]
+    CAPI --> Legacy["Intel Provider, then RSA AES Provider"]
+    Provider --> Store["Certificate Store and RSA Identity"]
+    Legacy --> Store

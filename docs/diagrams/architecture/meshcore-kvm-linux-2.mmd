@@ -1,6 +1,17 @@
-flowchart TD
-    ImageBuffer["RGB Tile Buffer"] --> Init["jpeg_create_compress"]
-    Init --> Config["Set Quality and Sampling"]
-    Config --> Encode["jpeg_write_scanlines"]
-    Encode --> Finish["jpeg_finish_compress"]
-    Finish --> Output["Compressed JPEG Buffer"]
+sequenceDiagram
+    participant Parent as "KVM Relay Parent"
+    participant Child as "KVM Capture Child"
+    participant X as "X Server"
+    participant Client as "Remote Client"
+
+    Parent->>Child: Create pipes and fork
+    Child->>X: Open DISPLAY and initialize extensions
+    X-->>Child: Screen, extension, and keyboard state
+    Child->>Parent: Resolution and display metadata
+    Parent->>Client: Forward session metadata
+    Client->>Parent: Control or input packet
+    Parent->>Child: Relay framed packet
+    Child->>X: Apply input or capture frame
+    X-->>Child: Pixels and X11 events
+    Child->>Parent: Tile, cursor, or state packet
+    Parent->>Client: Forward KVM output

@@ -1,0 +1,9 @@
+flowchart TD
+    Packet["UDP Datagram"] --> Native["ILibAsyncUDPSocket Receive"]
+    Native --> Callback["ILibDuktape_Dgram_Socket_OnData"]
+    Callback --> Buffer["External Duktape Buffer"]
+    Callback --> Info["rinfo Address Family Port Size"]
+    Buffer --> Message["message Event"]
+    Info --> Message
+    Message --> Handler["Microscript Handler"]
+    Handler --> Exception["Exception Processor"]

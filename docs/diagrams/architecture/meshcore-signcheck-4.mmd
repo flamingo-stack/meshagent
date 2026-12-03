@@ -1,0 +1,20 @@
+flowchart TD
+    Open["Open Executable"] --> Length["Read File Length"]
+    Length --> Trailer["Read 16 Byte Trailer"]
+    Trailer --> TrailerCheck{{"Trailer Valid?"}}
+    TrailerCheck -->|"No"| Reject["Reject"]
+    TrailerCheck -->|"Yes"| Block["Read Signature Block"]
+    Block --> VerifyBlock["Verify Signature Block"]
+    VerifyBlock --> MetadataCheck{{"Metadata Length Is 72?"}}
+    MetadataCheck -->|"No"| Reject
+    MetadataCheck -->|"Yes"| Values["Extract Version and Agent Identifier"]
+    Values --> AgentCheck{{"Agent Identifier Matches?"}}
+    AgentCheck -->|"No"| Reject
+    AgentCheck -->|"Yes"| Digest["Hash Unsigned File Bytes"]
+    Digest --> DigestCheck{{"Digest Matches Metadata?"}}
+    DigestCheck -->|"No"| Reject
+    DigestCheck -->|"Yes"| Cert["Encode and Hash Certificate"]
+    Cert --> TrustCheck{{"Certificate Trusted?"}}
+    TrustCheck -->|"No"| Reject
+    TrustCheck -->|"Yes"| Version["Compare Version Policy"]
+    Version --> Accept["Accept"]

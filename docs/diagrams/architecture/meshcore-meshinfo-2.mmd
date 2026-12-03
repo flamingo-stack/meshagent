@@ -1,0 +1,8 @@
+flowchart LR
+    Ifconf["ifconf Enumeration"] --> Ifreq["ifreq Interface Record"]
+    Ifreq --> Sockaddr["sockaddr_in IPv4 Data"]
+    Resolv["resolv.conf"] --> Parser["parser_result"]
+    Route["proc/net/route"] --> Parser
+    Parser --> Fields["parser_result_field"]
+    Ifreq --> Json["Serialized Interface"]
+    Fields --> Json

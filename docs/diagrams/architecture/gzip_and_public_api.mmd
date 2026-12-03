@@ -1,0 +1,11 @@
+flowchart TD
+    Caller["MeshAgent Caller"] --> Public["zlib.h Public API"]
+    Public --> Stream["z_stream Contract"]
+    Public --> Gzip["gzFile Gzip API"]
+    Stream --> Deflate["Compression Pipeline"]
+    Stream --> Inflate["Decompression Pipeline"]
+    Gzip --> State["gz_state Internal State"]
+    State --> Deflate
+    State --> Inflate
+    State --> Files["File Descriptor and Buffers"]
+    State --> Checks["Checksum and Error Reporting"]

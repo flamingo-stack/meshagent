@@ -1,0 +1,18 @@
+flowchart TD
+    App["MeshAgent callers"] --> EVP["EVP cryptographic abstraction"]
+    App --> Direct["Direct AES and RSA APIs"]
+    EVP --> AES["AES key schedules and block operations"]
+    EVP --> RSA["RSA key and signature operations"]
+    Direct --> AES
+    Direct --> RSA
+    AES --> Modes["Cipher modes and AEAD contexts"]
+    RSA --> Padding["OAEP, PSS, and padding controls"]
+    EVP --> ASN1["ASN.1 serialization"]
+    EVP --> BIO["BIO I/O and buffering"]
+    ASN1 --> Certs["X.509 and certificate structures"]
+    ASN1 --> Containers["CMS, PKCS7, and PKCS12 structures"]
+    Config["Configuration and ENGINE selection"] --> EVP
+    Errors["Error queue and diagnostics"] --> EVP
+    Errors --> ASN1
+    Memory["Memory and thread services"] --> AES
+    Memory --> RSA

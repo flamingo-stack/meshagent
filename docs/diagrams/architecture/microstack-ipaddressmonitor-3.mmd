@@ -1,0 +1,13 @@
+flowchart TD
+    Ready["Chain reports readable socket"] --> Receive["Receive netlink buffer"]
+    Receive --> Messages["Walk netlink messages"]
+    Messages --> AddressEvent{{"RTM_NEWADDR or RTM_DELADDR?"}}
+    AddressEvent -->|"No"| More["Check next message"]
+    AddressEvent -->|"Yes"| Mark["Mark update detected"]
+    Mark --> More
+    More --> Complete{{"More valid messages?"}}
+    Complete -->|"Yes"| Messages
+    Complete -->|"No"| Notify{{"Update detected?"}}
+    Notify -->|"Yes"| Handler["Invoke onUpdate"]
+    Notify -->|"No"| Return["Return to chain"]
+    Handler --> Return

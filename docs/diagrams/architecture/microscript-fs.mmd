@@ -1,0 +1,16 @@
+flowchart TD
+    Script["Microscript JavaScript"] --> FsModule["fs Module"]
+    FsModule --> DescriptorLayer["Descriptor Layer"]
+    FsModule --> FileOps["File And Directory Operations"]
+    FsModule --> StreamLayer["Read And Write Streams"]
+    FsModule --> WatchLayer["File Watchers"]
+    DescriptorLayer --> NativeFiles["POSIX Descriptors Or Windows Handles"]
+    FileOps --> NativeFiles
+    StreamLayer --> Readable["Readable Stream"]
+    StreamLayer --> Writable["Writable Stream"]
+    Readable --> EventLoop["Microstack Event Loop"]
+    Writable --> EventLoop
+    WatchLayer --> EventLoop
+    WatchLayer --> PlatformNotify["inotify, kqueue, Or ReadDirectoryChangesW"]
+    EventLoop --> EventEmitter["Duktape EventEmitter"]
+    EventEmitter --> Script

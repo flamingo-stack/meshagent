@@ -1,0 +1,10 @@
+flowchart LR
+    Configure["Configure Transport and Web Ports"] --> Capture["Capture Script Source"]
+    Capture --> Launch["Launch Restricted Debugger Engine"]
+    Launch --> Bind["Bind Localhost Transport"]
+    Bind --> Publish["Publish Web Port"]
+    Publish --> Connect["Accept Debugger Client"]
+    Connect --> Serve["Serve Duktape Protocol"]
+    Serve --> Observe["Report Memory and Host Events"]
+    Observe --> Disconnect["Detach and Close Client"]
+    Disconnect --> Reuse["Wait for Another Client"]

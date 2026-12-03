@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant App as "Host Script"
+    participant Master as "Master Container"
+    participant Pipe as "Process Pipe"
+    participant Slave as "Slave Container"
+    participant Duktape as "Slave Duktape"
+
+    App->>Master: ExecuteString(source, callback)
+    Master->>Master: Encode command and sequence
+    Master->>Pipe: Length prefix plus JSON
+    Pipe->>Slave: Read framed command
+    Slave->>Duktape: Compile and execute source
+    Duktape->>Slave: Result or exception
+    Slave->>Pipe: Length prefix plus response
+    Pipe->>Master: Read response
+    Master->>App: Invoke callback or emit error

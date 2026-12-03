@@ -1,0 +1,12 @@
+flowchart LR
+    Main["MainForm"] --> Rendezvous["SimpleRendezvousServer"]
+    Main --> Session["SessionForm"]
+    Main --> Settings["StunSettingsForm"]
+    Session --> Connection["WebRTCConnection"]
+    Debug["DebugForm"] --> Connection
+    Connection --> Channel["WebRTCDataChannel"]
+    Connection --> Chain["MicrostackChain"]
+    Chain --> Native["WebRTC.dll native wrapper"]
+    Native --> Transport["STUN ICE DTLS SCTP"]
+    Rendezvous --> Browser["Browser sample pages"]
+    Browser --> Rendezvous

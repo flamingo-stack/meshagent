@@ -1,0 +1,6 @@
+flowchart LR
+    NativeConsumer["Native Microscript Consumer"] -->|"Register or Emit"| EventEmitter["ILibDuktape EventEmitter"]
+    EventEmitter -->|"Duktape API Calls"| Duktape["Duktape Context"]
+    Duktape -->|"Invoke JavaScript Listeners"| JavaScript["Microscript JavaScript Code"]
+    EventEmitter -->|"Optional Forwarding"| OtherEmitter["Target Event Emitter"]
+    EventEmitter -->|"Synchronization"| SpinLock["Listener Count Spin Lock"]

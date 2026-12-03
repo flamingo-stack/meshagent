@@ -1,0 +1,9 @@
+flowchart TD
+    Caller["Microstack component"] --> API["ILibSimpleDataStore API"]
+    API --> Root["ILibSimpleDataStore_Root"]
+    Root --> KeyTable["Key table: key to record metadata"]
+    Root --> CacheTable["Optional cache table"]
+    Root --> DataFile["Append-only data file"]
+    Root --> Integrity["SHA-384 and CRC-32C validation"]
+    Root --> Compaction["Temporary-file compaction"]
+    Root --> Callbacks["Warning and write-error callbacks"]

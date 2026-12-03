@@ -1,0 +1,9 @@
+flowchart LR
+    Stream["z_stream"] --> State["deflate_state"]
+    State --> Window["Sliding window"]
+    Window --> Matcher["Hash chains and match search"]
+    Matcher --> Symbols["Literal and length-distance symbols"]
+    Symbols --> Trees["Huffman tree construction"]
+    Trees --> Block["Stored, static, or dynamic block"]
+    Block --> Bits["Bit buffer and pending buffer"]
+    Bits --> Destination["Caller output buffer"]

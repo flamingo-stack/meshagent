@@ -1,0 +1,8 @@
+flowchart TD
+    START["CreateNativeProxy"] --> LOAD{{"Library Loaded?"}}
+    LOAD -->|"no"| ERROR["Raise Loader Error"]
+    LOAD -->|"yes"| PROXY["Create Native Proxy"]
+    PROXY --> METHOD["CreateMethod"]
+    METHOD --> SYMBOL["Resolve Native Symbol"]
+    SYMBOL --> INVOKE["Create Synchronous Or Async Method"]
+    INVOKE --> CALL["Invoke Function Pointer"]

@@ -1,0 +1,22 @@
+classDiagram
+    class ILibDuktape_WebRTC_DataChannel {
+        native dataChannel
+        duk_context ctx
+        EventEmitter emitter
+        DuplexStream stream
+        int maxFragmentSize
+    }
+    class ILibWrapper_WebRTC_DataChannel {
+        native parent
+        native userData
+        string channelName
+        int streamId
+    }
+    class ILibDuktape_DuplexStream {
+        write(data)
+        end()
+        pause()
+        resume()
+    }
+    ILibWrapper_WebRTC_DataChannel --> ILibDuktape_WebRTC_DataChannel : "userData"
+    ILibDuktape_WebRTC_DataChannel --> ILibDuktape_DuplexStream : "owns adapter"

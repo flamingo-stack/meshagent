@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Agent
+    participant Server
+    Agent->>Server: ServerId with expected server identity
+    Agent->>Server: AuthRequest with certificate hash and nonce
+    Server-->>Agent: AuthRequest with server hash and nonce
+    Agent-->>Server: AuthVerify with agent certificate and signature
+    Server-->>Agent: AuthVerify with server certificate and signature
+    Agent->>Server: AuthInfo after server signature verification
+    Server-->>Agent: AuthConfirm after agent authentication
+    Agent-->>Server: AgentTag and authenticated application traffic

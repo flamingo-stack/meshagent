@@ -1,0 +1,13 @@
+flowchart TD
+    Caller["MeshAgent Caller"] --> Info["MeshInfo_GetSystemInformation"]
+    Info --> Interfaces["info_GetLocalInterfaces"]
+    Interfaces --> Platform{{"Platform Build"}}
+    Platform --> Windows["Windows Adapter APIs"]
+    Platform --> Posix["POSIX Socket and Procfs APIs"]
+    Windows --> Json["Network Interface JSON"]
+    Posix --> Json
+    Json --> Response["netif JSON Response"]
+    Caller --> Power["MeshInfo_PowerState"]
+    Power --> PowerPlatform{{"Power-State Backend"}}
+    PowerPlatform --> WinPower["Windows Power APIs"]
+    PowerPlatform --> UnixPower["Unix Reboot or Sleep APIs"]

@@ -1,7 +1,14 @@
-flowchart LR
-    AgentInput["Agent Input Packet"] --> Decoder["kvm_server_inputdata"]
-    Decoder --> KeyAction["KeyAction / KeyActionUnicode"]
-    Decoder --> MouseAction["MouseAction"]
-
-    KeyAction --> XTest["XTestFakeKeyEvent"]
-    MouseAction --> XTestMotion["XTestFakeMotionEvent"]
+flowchart TD
+    Start["Capture loop iteration"] --> Reset["Mark tile work and check display"]
+    Reset --> Capture["Capture root window with XShm"]
+    Capture --> Buffer["Build desktop pixel buffer"]
+    Buffer --> Tile["Extract next 32 by 32 tile"]
+    Tile --> Changed{{"Tile changed or required?"}}
+    Changed -->|"No"| Next["Advance to next tile"]
+    Changed -->|"Yes"| Encode["Compress tile and build packet"]
+    Encode --> Send["Write packet to parent pipe"]
+    Send --> Next
+    Next --> More{{"More tiles?"}}
+    More -->|"Yes"| Tile
+    More -->|"No"| Sleep["Wait for frame-rate interval"]
+    Sleep --> Start

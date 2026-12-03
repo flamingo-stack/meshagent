@@ -1,0 +1,11 @@
+flowchart TD
+    Input["Plaintext Input"] --> Stream["BIO Stream"]
+    Stream --> Operation["CMS or EVP Operation"]
+    Operation --> Select["Cipher and Provider Selection"]
+    Select --> Params["OSSL_PARAM and Library Context"]
+    Params --> Cipher["AES Cipher Implementation"]
+    Cipher --> Encoded["ASN.1 or CMS Structure"]
+    Encoded --> Output["DER, S/MIME, or Application Buffer"]
+    Operation --> Error["OpenSSL Error Queue"]
+    Cipher --> Error
+    Encoded --> Error

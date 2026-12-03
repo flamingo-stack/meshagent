@@ -1,0 +1,6 @@
+flowchart TD
+    Worker["Worker Thread"] --> Dispatch["Schedule Chain Callback"]
+    Dispatch --> Wake["Wake Poll"]
+    Wake --> ChainThread["Microstack Thread"]
+    ChainThread --> Callback["Run Callback"]
+    Callback --> Release["Release Dispatch State"]

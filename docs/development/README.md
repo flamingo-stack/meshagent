@@ -1,87 +1,72 @@
-# Development Documentation
+## Overview
 
-Welcome to the MeshAgent development documentation. This section covers everything you need to contribute to or build on top of MeshAgent — from environment setup to architecture deep-dives, security practices, testing, and contribution guidelines.
+This section is the hub for everything related to developing, building, and extending MeshAgent — the cross-platform native endpoint agent at the heart of the Flamingo/OpenFrame stack. MeshAgent is written primarily in C, with an embedded Duktape-based Microscript runtime for JavaScript modules, and it runs as a service or standalone executable on Windows, Linux, and macOS.
 
----
+The development documentation set explains:
 
-## What You'll Find Here
+- How the codebase is organized across its native (`meshcore`, `microstack`, `microscript`) and scripted (`modules/*.js`) layers.
+- How to set up a local development environment for the platform(s) you target.
+- The architecture patterns the agent follows, so changes stay consistent with the existing design.
+- The contribution workflow and expectations for changes submitted to this repository.
+- The security model and practices that apply to agent code, since MeshAgent handles authenticated control channels, certificate validation, and code signing.
 
-| Document | Description |
-|---|---|
-| [Environment Setup](setup/environment.md) | IDE recommendations, editor configuration, required tools, and environment variables |
-| [Local Development](setup/local-development.md) | Clone, build, run locally, hot reload, and debug configuration |
-| [Architecture Overview](architecture/README.md) | High-level architecture diagrams, core components, and key design decisions |
-| [Security Guidelines](security/README.md) | Auth patterns, cryptography, input validation, secrets management, and security testing |
-| [Testing Overview](testing/README.md) | Test structure, running tests, writing new tests, and coverage |
-| [Contributing Guidelines](contributing/guidelines.md) | Code style, branch naming, commit format, and PR review process |
+This document itself gives you the lay of the land and links out to the deeper topics. If you are new to the project, start with the Quick Navigation Guide below and work outward from there.
 
----
+> **Note:** MeshAgent has no `package.json` or `pom.xml` manifest — it is not published as a versioned artifact consumed by other repositories, and the organization's dependency graph currently records no upstream dependencies or downstream consumers for it. Treat it as a standalone native codebase when reasoning about builds and integration points.
 
-## Technology Stack
+## What Lives Here
 
-MeshAgent is primarily a **native C/C++ project** with an embedded JavaScript scripting layer:
+| Area | What You Will Find |
+| --- | --- |
+| Environment Setup | Toolchains, platform prerequisites, and how to get a local build running |
+| Architecture | How the executable entry point, native runtime, Microscript layer, and platform modules fit together |
+| Contributing | Expectations and workflow for proposing changes |
+| Security | How authentication, signing, and certificate validation are implemented, and what to keep in mind when touching that code |
 
-| Layer | Technology | Purpose |
-|---|---|---|
-| Agent core | C | Event-driven reactor, control channel, KVM, self-update |
-| Networking | C (Microstack) | Async TCP/UDP, HTTP, WebSocket, WebRTC (ICE/DTLS/SCTP) |
-| Scripting | C + JavaScript (Duktape) | Sandboxed automation engine, Node.js-like JS APIs |
-| Cryptography | C (OpenSSL 1.1.1f / 3.x) | TLS, X.509 certificates, RSA/EC, HMAC, AES |
-| KVM engines | C | Platform-specific screen capture and input injection |
-| Agent modules | JavaScript | Cross-platform automation, installers, utilities |
-| Build tooling | Node.js + npm | AI-assisted documentation and analysis tooling |
+These correspond to the documents linked in the next section.
 
----
+## Development Docs
 
-## Quick Navigation
+Use these documents for day-to-day development work on MeshAgent:
 
-### Getting Started with Development
+- [Environment Setup](./setup/environment.md) — preparing a local toolchain and workspace for the platform(s) you intend to build.
+- [Architecture Overview](./architecture/README.md) — how the agent's layers (executable, native runtime, Microscript, platform modules) are structured and how they interact.
+- [Contributing Guidelines](./contributing/guidelines.md) — how changes are proposed and what is expected of a submission.
+- [Security](./security/README.md) — the security-relevant parts of the agent (signing, certificate checks, authenticated channels) and what to be careful about when modifying them.
 
-1. Follow the [Environment Setup](setup/environment.md) guide to configure your IDE and tools
-2. Follow the [Local Development](setup/local-development.md) guide to build and run the agent locally
-3. Read the [Architecture Overview](architecture/README.md) to understand the codebase structure
+Before diving into any of these, it is worth reading the [Introduction](../getting-started/introduction.md) and [Prerequisites](../getting-started/prerequisites.md) in Getting Started if you have not already — they cover what MeshAgent is and what you need installed before you touch the code.
 
-### Contributing
+For a deep, code-level tour of every module (down to individual `.c`/`.h` files and JavaScript modules), see the [Reference Architecture](../reference/architecture/README.md) and the generated [Ecosystem](../reference/architecture/ecosystem.md) document, which lists this repository's position in the wider dependency graph.
 
-1. Read the [Contributing Guidelines](contributing/guidelines.md) for code style and PR process
-2. Review the [Security Guidelines](security/README.md) before touching crypto or auth code
-3. Run the [Test Suite](testing/README.md) before submitting a pull request
+## Quick Navigation Guide
 
----
+Use this table to jump directly to what you need:
 
-## Repository Structure
+| I Want To... | Go To |
+| --- | --- |
+| Install required tools and prepare my machine | [Environment Setup](./setup/environment.md) |
+| Understand how the agent is laid out before changing code | [Architecture Overview](./architecture/README.md) |
+| Learn the process for submitting a change | [Contributing Guidelines](./contributing/guidelines.md) |
+| Understand signing, certificates, and authenticated channels | [Security](./security/README.md) |
+| Read background on the project before setup | [Introduction](../getting-started/introduction.md) |
+| Check what I need installed first | [Prerequisites](../getting-started/prerequisites.md) |
+| Browse per-module reference documentation (e.g. zlib, WebRTC, KVM, OpenSSL) | [Reference Architecture](../reference/architecture/README.md) |
+| See this repository's place in the broader dependency graph | [Ecosystem](../reference/architecture/ecosystem.md) |
 
-```text
-meshagent/
-├── meshcore/          # Agent core (C) — control channel, KVM, auth
-│   ├── KVM/
-│   │   ├── Linux/     # X11/XShm screen capture and input
-│   │   ├── MacOS/     # CoreGraphics capture, TCC handling
-│   │   └── Windows/   # GDI/DXGI capture, secure desktop
-│   └── MacOS/         # macOS-specific utilities
-├── microstack/        # Async networking stack (C)
-├── microscript/       # Duktape JS engine bindings (C)
-├── modules/           # JavaScript automation modules
-├── openframe/         # OpenFrame/Flamingo integration (C)
-├── openssl-1.1.1f/   # Pinned OpenSSL 1.1.1f headers
-├── openssl/           # OpenSSL 3.x interface headers
-├── lib-jpeg-turbo/   # TurboJPEG compression headers
-├── meshconsole/       # Console application (Windows)
-├── meshservice/       # Windows service host
-├── meshreset/         # Reset utility
-├── samples/           # WebRTC C and C# reference samples
-├── tests/             # Self-test and diagnostic scripts
-├── scripts/           # Build/post-build utilities
-└── package.json       # Node.js tooling dependencies
-```
+### A Note on Repository Layout
 
----
+MeshAgent's source tree is organized by concern rather than by language alone:
 
-## Community
+- `meshcore/` — the primary native agent runtime (lifecycle, configuration, authenticated WebSocket control channel, self-update, KVM coordination). The entry point lives in `meshconsole/main.c`, and the runtime core is `meshcore/agentcore.c`.
+- `microscript/` — the embedded Duktape JavaScript engine and the native bindings exposed to Microscript (`ILibDuktape_*` files), including filesystem, networking, streams, compression, encryption, and WebRTC modules.
+- `microstack/` — the event-driven native foundation shared by the agent and Microscript: async sockets (`ILibAsyncSocket.c`), parsers and the event chain (`ILibParsers.c`), HTTP/WebSocket client and server (`ILibWebClient.c`, `ILibWebServer.c`), process pipes, and WebRTC primitives.
+- `modules/` — JavaScript modules (for example `amt.js`, `win-registry.js`, `service-manager.js`, `kvm-helper.js`) that run inside the Microscript runtime and implement higher-level agent behaviors.
+- `meshcore/KVM/Linux`, `meshcore/KVM/MacOS`, `meshcore/KVM/Windows` — platform-specific remote keyboard/video/mouse capture and input injection.
+- `meshcore/MacOS` — macOS installation, LaunchDaemon inspection, and TCC/privacy-permission handling.
+- `openframe/` — machine ID and token extraction used in OpenFrame-specific integration points.
+- Embedded third-party and compatibility components: `lib-jpeg-turbo/includes` (JPEG codec interfaces), `meshcore/zlib` (compression), and the `openssl-1.1.1f`/`openssl` headers (TLS and cryptography).
+- `samples/webrtc/C Sample` and `samples/webrtc/C# Sample` — standalone WebRTC rendezvous and data-channel demonstrations, separate from the production agent build.
 
-Development questions and discussions happen in the **OpenMSP Slack community**:
+The [Architecture Overview](./architecture/README.md) walks through how these pieces connect at runtime; the [Reference Architecture](../reference/architecture/README.md) index goes module-by-module in more detail.
 
-- **Join Slack:** [https://www.openmsp.ai/](https://www.openmsp.ai/)
-- **Invite link:** [https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
-
-All support, bug reports, and feature discussions are managed via Slack — not GitHub Issues.
+> Questions about development that are not answered in these docs are best directed to the OpenMSP Slack community rather than GitHub Issues, since this project does not use GitHub Issues or Discussions for day-to-day support.

@@ -1,0 +1,12 @@
+flowchart TD
+    Input["attachDebugger Options"] --> Explicit{{"Explicit source provided?"}}
+    Explicit -->|"yes"| Store["Store Source and Path"]
+    Explicit -->|"no"| Embedded["Check Embedded Script"]
+    Embedded -->|"found"| EmbeddedStore["Store Embedded Source"]
+    Embedded -->|"not found"| Argv{{"Script path available?"}}
+    Argv -->|"no"| Core["Load CoreModule From Data Store"]
+    Argv -->|"yes"| File["Read Script Through fs"]
+    Core --> Store
+    File --> Store
+    EmbeddedStore --> Store
+    Store --> Tokens["Split Source Into Debugger Tokens"]

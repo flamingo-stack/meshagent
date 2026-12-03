@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Browser
+    participant Server as "SimpleRendezvousServer"
+    participant Main as "MainForm"
+    participant Session as "SessionForm"
+
+    Browser->>Server: GET /start
+    Server->>Main: OnGet with path
+    Main->>Session: Create session and connection
+    Main-->>Server: HTML with offer endpoint
+    Server-->>Browser: HTTP 200 page
+    Browser->>Server: POST /session with offer response
+    Server->>Main: OnPost with body
+    Main->>Session: GetOfferResponse
+    Session-->>Main: Awaitable response
+    Main-->>Server: HTTP response bytes
+    Server-->>Browser: SDP response

@@ -1,0 +1,26 @@
+flowchart LR
+    Head["HEAD"] -->|"gzip"| Gzip["FLAGS, TIME, OS, EXLEN, EXTRA, NAME, COMMENT, HCRC"]
+    Head -->|"zlib"| DictCheck["DICTID or TYPE"]
+    Head -->|"raw"| BlockType["TYPEDO"]
+    Gzip --> BlockType
+    DictCheck -->|"dictionary required"| Dict["DICT"]
+    DictCheck -->|"ready"| BlockType
+    Dict --> BlockType
+    BlockType --> Stored["STORED"]
+    BlockType --> Dynamic["TABLE, LENLENS, CODELENS"]
+    BlockType --> Codes["LEN"]
+    BlockType --> Trailer["CHECK"]
+    Stored --> Copy["COPY"]
+    Copy --> BlockType
+    Dynamic --> Codes
+    Codes --> Literal["LIT"]
+    Codes --> Length["LENEXT"]
+    Length --> Distance["DIST, DISTEXT"]
+    Distance --> Match["MATCH"]
+    Match --> Codes
+    Literal --> Codes
+    Trailer --> LengthCheck["LENGTH"]
+    LengthCheck --> Done["DONE"]
+    BlockType --> Error["BAD"]
+    Codes --> Error
+    Match --> Error

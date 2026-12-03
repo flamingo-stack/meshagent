@@ -1,0 +1,24 @@
+flowchart TD
+    Start["Initialize deflate stream"] --> Window["Fill sliding window"]
+    Window --> Strategy{"Compression strategy?"}
+    Strategy -->|"Stored"| Stored["Emit stored block"]
+    Strategy -->|"Huffman only"| Huff["Emit literal Huffman block"]
+    Strategy -->|"Run length"| Rle["Find distance-one runs"]
+    Strategy -->|"Default or fixed"| Match["Find LZ77 matches"]
+    Match --> Tally["Tally literals and matches"]
+    Huff --> Tally
+    Rle --> Tally
+    Stored --> Flush["Flush pending output"]
+    Tally --> Trees["Build block trees"]
+    Trees --> Choice{"Best block encoding?"}
+    Choice -->|"Stored"| StoredBlock["Write stored block"]
+    Choice -->|"Static"| StaticBlock["Write static Huffman block"]
+    Choice -->|"Dynamic"| DynamicBlock["Write dynamic Huffman block"]
+    StoredBlock --> Flush
+    StaticBlock --> Flush
+    DynamicBlock --> Flush
+    Flush --> More{"More input or finish?"}
+    More -->|"More input"| Window
+    More -->|"Finish"| Trailer["Write wrapper trailer"]
+    More -->|"Flush boundary"| Flush
+    Trailer --> End["Return stream end"]

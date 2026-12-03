@@ -1,0 +1,10 @@
+flowchart LR
+    Input["Input bytes"] --> StreamIn["z_stream"]
+    StreamIn --> Deflate["DEFLATE compressor"]
+    Deflate --> Trees["Huffman tree selection"]
+    Trees --> WrappedOut["zlib, gzip, or raw output"]
+    WrappedOut --> StreamOut["Compressed bytes"]
+    StreamOut --> Inflate["DEFLATE decompressor"]
+    Inflate --> Tables["Fixed or dynamic decode tables"]
+    Tables --> Output["Uncompressed bytes"]
+    Output --> Checks["Adler-32 or CRC-32 validation"]

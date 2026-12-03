@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Host as "Native host"
+    participant Ctx as "duk_context"
+    participant Engine as "Duktape engine"
+    participant Js as "JavaScript program"
+
+    Host->>Ctx: Create heap and context
+    Host->>Ctx: Push source, arguments, or callbacks
+    Host->>Engine: Evaluate, compile, or call
+    Engine->>Js: Execute ECMAScript
+    Js-->>Engine: Produce values or throw
+    Engine-->>Ctx: Update value stack
+    Ctx-->>Host: Read result or protected-call error
+    Host->>Ctx: Pop values and destroy heap

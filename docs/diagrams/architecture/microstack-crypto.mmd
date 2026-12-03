@@ -1,0 +1,11 @@
+flowchart TD
+    Consumers["Microstack and MeshAgent Consumers"] --> Crypto["Microstack Crypto"]
+    Crypto --> Digest["Digest and Encoding Utilities"]
+    Crypto --> Files["File and Random Utilities"]
+    Crypto --> Backend{"TLS Backend Enabled?"}
+    Backend -->|"Yes"| OpenSSL["OpenSSL Certificate and Public-Key Operations"]
+    Backend -->|"No, Windows"| BCrypt["Windows BCrypt Hash Operations"]
+    Backend -->|"No, Non-Windows"| NoTLS["Bundled No-TLS Digest Operations"]
+    OpenSSL --> Certs["X.509 and EVP Objects"]
+    BCrypt --> Hashes["Streaming Hash Contexts"]
+    NoTLS --> Hashes

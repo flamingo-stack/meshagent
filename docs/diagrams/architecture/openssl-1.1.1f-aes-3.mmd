@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Caller as "Application"
+    participant EVP as "EVP layer"
+    participant Mode as "AES mode"
+    participant BIO as "BIO or memory"
+    participant Err as "Error queue"
+
+    Caller->>EVP: Select AES cipher
+    Caller->>EVP: Initialize context with key and IV
+    EVP->>Mode: Expand key and initialize mode state
+    Caller->>EVP: Encrypt or decrypt update
+    EVP->>BIO: Read input or write output
+    EVP->>Mode: Process blocks and authenticate if required
+    Caller->>EVP: Finalize operation
+    Mode-->>EVP: Return status or authentication result
+    EVP-->>Caller: Output and status
+    EVP-->>Err: Record failure details when needed

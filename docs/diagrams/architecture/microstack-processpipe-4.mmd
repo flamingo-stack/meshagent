@@ -1,0 +1,10 @@
+stateDiagram-v2
+    [*] --> Active
+    Active --> Paused: Pause pipe
+    Paused --> Active: Resume pipe
+    Active --> Draining: Read callback consumes data
+    Draining --> Active: Buffer remains usable
+    Draining --> Paused: Callback pauses pipe
+    Active --> Broken: EOF or broken pipe
+    Paused --> Broken: Underlying endpoint closes
+    Broken --> [*]

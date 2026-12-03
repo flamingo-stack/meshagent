@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Caller
+    participant Udp as "ILibAsyncUDPSocket"
+    participant OS as "Native socket API"
+    participant Async as "ILibAsyncSocket"
+    participant Chain as "MicroStack chain"
+
+    Caller->>Udp: CreateEx with local address and callbacks
+    Udp->>OS: Create datagram socket
+    Udp->>OS: Configure reuse and IPv6 behavior
+    Udp->>OS: Bind local address
+    Udp->>Async: Create asynchronous socket module
+    Async->>Chain: Register module with chain
+    Udp->>Async: Attach native descriptor and UDP state
+    Async-->>Caller: Return socket module handle

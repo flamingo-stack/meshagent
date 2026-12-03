@@ -1,0 +1,25 @@
+sequenceDiagram
+    participant App as "Application"
+    participant Factory as "Connection Factory"
+    participant ICE as "STUN and ICE"
+    participant Peer as "Remote Peer"
+    participant SCTP as "DTLS and SCTP"
+    participant Channel as "Data Channel"
+
+    App->>Factory: Create factory on ILib chain
+    Factory->>ICE: Start shared STUN module
+    Factory->>SCTP: Register transport callbacks
+    App->>Factory: Create peer connection
+    App->>ICE: Generate local offer
+    ICE-->>App: Return SDP and ICE data
+    App->>Peer: Exchange signaling data
+    Peer-->>App: Return SDP answer or offer
+    App->>Factory: Set received offer
+    Factory->>ICE: Register remote ICE credentials
+    ICE->>SCTP: Establish DTLS and SCTP
+    SCTP-->>App: Connection callback, connected
+    Peer->>Channel: Open or acknowledge data channel
+    Channel-->>App: Data-channel callback
+    App->>Channel: Send typed payload
+    Channel->>SCTP: Send SCTP message
+    SCTP-->>App: Data callback or send-completion callback

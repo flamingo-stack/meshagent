@@ -1,0 +1,10 @@
+flowchart LR
+    Tally["Literal and match frequencies"] --> LiteralTree["Literal/length tree"]
+    Tally --> DistanceTree["Distance tree"]
+    LiteralTree --> Scan["Scan tree lengths"]
+    DistanceTree --> Scan
+    Scan --> BitLengthTree["Bit-length tree"]
+    LiteralTree --> Choose["Compare encoded sizes"]
+    DistanceTree --> Choose
+    BitLengthTree --> Choose
+    Choose --> Encoded["Selected block encoding"]

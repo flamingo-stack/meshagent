@@ -1,0 +1,7 @@
+flowchart TD
+    XmlInput["XML Buffer"] --> ParseXml["ILibParseXML"]
+    ParseXml --> Process["ILibProcessXMLNodeList"]
+    Process --> Namespace["Build Namespace Lookup When Needed"]
+    Namespace --> Traverse["Traverse Nodes And Attributes"]
+    Traverse --> Copy["Copy Values That Must Outlive Buffer"]
+    Traverse --> Dispose["Destroy XML Lists"]

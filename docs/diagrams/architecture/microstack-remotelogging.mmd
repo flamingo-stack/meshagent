@@ -1,0 +1,11 @@
+flowchart TD
+    Producer["Microstack or Agent Producer"] --> Logger["ILibRemoteLogging Module"]
+    Logger --> Format["Timestamp and Format Record"]
+    Format --> Session["Session Filter"]
+    Session --> Output["OnWrite Output Sink"]
+    Session --> FileTransport["File Transport"]
+    FileTransport --> FileStore["File-Backed Log Store"]
+    Controller["Remote Controller"] --> Dispatch["Dispatch Command"]
+    Dispatch --> Session
+    Dispatch --> Command["Registered Command Sink"]
+    Command --> FileTransport

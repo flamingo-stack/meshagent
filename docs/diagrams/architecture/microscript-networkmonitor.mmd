@@ -1,0 +1,11 @@
+flowchart LR
+    Script["Microscript application"] -->|"require NetworkMonitor"| Search["Duktape module search"]
+    Search --> Push["ILibDuktape_NetworkMonitor_PUSH"]
+    Push --> Emitter["Duktape event emitter"]
+    Push --> AddressMonitor["Microstack IP address monitor"]
+    Push --> Snapshot["Initial address snapshot"]
+    AddressMonitor -->|"native update callback"| Sink["ILibDuktape_NetworkMonitor_EventSink"]
+    Sink --> Emitter
+    Sink --> Compare["Compare address tables"]
+    Compare --> Emitter
+    Emitter --> Script

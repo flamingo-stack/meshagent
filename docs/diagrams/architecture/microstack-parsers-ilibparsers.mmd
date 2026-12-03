@@ -1,0 +1,12 @@
+flowchart TD
+    App["MeshAgent Components"] --> Chain["ILib Base Chain"]
+    Chain --> Poll["Platform Polling"]
+    Chain --> Timer["Lifetime Monitor"]
+    Chain --> Links["Chain Links"]
+    Links --> Socket["Async Socket Modules"]
+    Links --> Web["HTTP and Web Server Modules"]
+    Links --> Other["Other Microstack Modules"]
+    Chain --> Memory["Memory And Collections"]
+    Web --> HTTP["HTTP Packet Helpers"]
+    Web --> XML["XML Helpers"]
+    Socket --> Address["Address And Interface Helpers"]

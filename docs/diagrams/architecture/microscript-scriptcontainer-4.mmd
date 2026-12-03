@@ -1,0 +1,14 @@
+flowchart TD
+    Create["Create Container"] --> Init["Send Initialization"]
+    Init --> Ready["Receive Ready"]
+    Ready --> Execute["Execute Source or File"]
+    Execute --> Result{{"Execution Succeeded?"}}
+    Result -->|"yes"| Callback["Invoke Callback or Emit Data"]
+    Result -->|"no"| Error["Emit Error or Return Error Response"]
+    Callback --> More{{"More Work?"}}
+    Error --> More
+    More -->|"yes"| Execute
+    More -->|"no"| Exit["Request Exit"]
+    Exit --> Cleanup["Destroy Heap, Pipes, Chain, and Child"]
+    Timeout["Execution Timeout"] --> Cleanup
+    Broken["Broken Pipe"] --> Cleanup

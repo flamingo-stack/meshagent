@@ -1,0 +1,16 @@
+flowchart TD
+    StreamApi["Public zlib stream API"] --> Inflate["inflate() state machine"]
+    Inflate --> Header["Wrapper and header parsing"]
+    Inflate --> Blocks["DEFLATE block decoder"]
+    Inflate --> Checks["Trailer and checksum validation"]
+    Blocks --> Tables["Fixed or dynamic Huffman tables"]
+    Tables --> CodeEntry["inftrees code entries"]
+    Blocks --> Fast["inflate_fast()"]
+    Blocks --> Slow["Incremental decoder"]
+    Fast --> Output["Output buffer"]
+    Slow --> Output
+    Fast --> Window["Sliding window"]
+    Slow --> Window
+    Window --> Output
+    Checks --> Result["Stream result"]
+    Output --> Result

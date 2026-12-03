@@ -1,0 +1,7 @@
+flowchart LR
+    Request["Virtual Array Request"] --> Budget["jpeg_mem_available"]
+    Budget --> Resident["Resident Memory"]
+    Budget --> Spill["Backing Store"]
+    Resident --> Access["access_virt_sarray or access_virt_barray"]
+    Spill --> Access
+    Access --> Controller["Coefficient or Image Controller"]

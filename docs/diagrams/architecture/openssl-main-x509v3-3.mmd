@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Caller
+    participant Context as X509V3_CTX
+    participant Config as Configuration
+    participant Method as Extension Method
+    participant Extension as X509 Extension
+    Caller->>Context: Set issuer, subject, request, CRL, and flags
+    Caller->>Config: Provide named section and values
+    Caller->>Method: Resolve extension descriptor
+    Method->>Config: Read scalar or section values
+    Method->>Extension: Build typed value and encode ASN.1
+    Extension-->>Caller: Return X509_EXTENSION

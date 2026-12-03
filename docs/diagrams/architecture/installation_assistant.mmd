@@ -1,0 +1,9 @@
+flowchart TD
+    Open["Open installation assistant"] --> Choice{{"Upgrade or new installation?"}}
+    Choice -->|"Upgrade"| Existing["Select existing MeshAgent location"]
+    Choice -->|"New"| NewPath["Select install folder and msh file"]
+    Existing --> Updates["Choose update setting"]
+    NewPath --> Updates
+    Updates --> Action{{"User cancels?"}}
+    Action -->|"Yes"| Cancel["Return cancelled result"]
+    Action -->|"No"| Install["Return install or upgrade result"]

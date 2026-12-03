@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Caller as "Caller"
+    participant Check as "Signcheck"
+    participant Trust as "WinVerifyTrust"
+    participant Cert as "Certificate Provider"
+    participant File as "Executable Version Resource"
+
+    Caller->>Check: "filename, upgrade"
+    Check->>Trust: "Verify signed file"
+    Trust-->>Check: "Provider state"
+    Check->>Cert: "Get signer certificate"
+    Cert-->>Check: "Certificate encoding"
+    Check->>Check: "Hash and compare trusted certificate"
+    Check->>Trust: "Close verification state"
+    Check->>File: "Read fixed file version"
+    File-->>Check: "Version and agent identifier"
+    Check-->>Caller: "1 for accepted file, 0 otherwise"

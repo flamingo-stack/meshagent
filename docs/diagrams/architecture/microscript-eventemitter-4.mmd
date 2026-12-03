@@ -1,0 +1,4 @@
+flowchart TD
+    Source["Source Emitter"] -->|"source event"| Forwarder["Forwarding Configuration"]
+    Forwarder -->|"target event"| Target["Target Emitter"]
+    Target -->|"emit"| TargetListeners["Target Listeners"]

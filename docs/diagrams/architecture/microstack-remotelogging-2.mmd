@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant Source as "Log Producer"
+    participant Module as "Remote Logging Module"
+    participant Session as "Session Table"
+    participant Sink as "Output Sink"
+    Source->>Module: printf(module, flags, format)
+    Module->>Module: Add timestamp and four-byte header
+    Module->>Session: Evaluate module and verbosity flags
+    Session-->>Module: Matching user contexts
+    Module->>Sink: Deliver formatted record per context

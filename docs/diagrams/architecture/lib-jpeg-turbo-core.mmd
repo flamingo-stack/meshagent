@@ -1,0 +1,12 @@
+flowchart LR
+    App["Application or MeshAgent Image Consumer"] --> API["Public JPEG or TurboJPEG API"]
+    API --> CInfo["Compression Master Record"]
+    API --> DInfo["Decompression Master Record"]
+    CInfo --> CStage["Color Convert, Downsample, DCT, Entropy, Marker Write"]
+    DInfo --> DStage["Marker Read, Entropy, IDCT, Upsample, Color Convert"]
+    CStage --> Memory["Memory Manager and Virtual Arrays"]
+    DStage --> Memory
+    CStage --> JPEG["JPEG Byte Stream"]
+    JPEG --> DStage
+    API --> Transform["DCT Coefficient Transform"]
+    Transform --> JPEG

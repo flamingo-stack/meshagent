@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant JS as Duktape JavaScript
+    participant M as Genericmarshal
+    participant W as Worker Thread
+    participant C as MicroStack Chain
+    JS->>M: Invoke thread-dispatched method
+    M->>W: Start native call
+    M-->>JS: Return dispatcher event
+    W->>C: Schedule completion
+    C->>M: Publish done event
+    M-->>JS: Emit done with return variable

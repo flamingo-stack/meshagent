@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller as "Application"
+    participant Context as "EVP_PKEY_CTX"
+    participant RSAApi as "RSA Context Control"
+    participant Method as "RSA Method"
+    participant Digest as "Digest Implementation"
+
+    Caller->>Context: Configure padding and digest
+    Context->>RSAApi: RSA_pkey_ctx_ctrl
+    RSAApi->>Method: Select operation and implementation
+    Method->>Digest: Hash or expand mask when required
+    Digest-->>Method: Digest or mask bytes
+    Method-->>Context: Operation result
+    Context-->>Caller: Ciphertext or signature status

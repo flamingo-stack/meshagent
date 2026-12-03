@@ -1,0 +1,20 @@
+sequenceDiagram
+    participant OS as Operating System
+    participant Main as Meshconsole Main
+    participant Script as Script Container
+    participant Host as Agent Host
+    participant Runtime as Agent Runtime
+    OS->>Main: Start process with arguments
+    Main->>Main: Normalize platform arguments
+    Main->>Main: Apply platform launch policy
+    Main->>Script: Detect embedded JavaScript
+    Script-->>Main: Script buffer and length
+    Main->>Main: Map command mode when required
+    Main->>Host: Create host with capability flags
+    Main->>Host: Attach embedded script
+    Main->>Host: Start host
+    Host->>Runtime: Run agent event loop
+    Runtime-->>Host: Exit status
+    Host-->>Main: Return from start loop
+    Main->>Host: Destroy host
+    Main-->>OS: Return exit code

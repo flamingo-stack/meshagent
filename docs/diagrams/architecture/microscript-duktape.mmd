@@ -1,0 +1,8 @@
+flowchart TD
+    Build["Host compiler and platform"] --> Config["duk_config.h configuration"]
+    Config --> Types["Portable Duktape types and feature flags"]
+    Types --> Api["duktape.h public C API"]
+    Api --> Heap["Duktape heap and execution context"]
+    Api --> Host["Microscript host modules"]
+    Host --> Script["MeshAgent JavaScript runtime"]
+    Heap --> Script

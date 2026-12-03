@@ -1,0 +1,12 @@
+flowchart TD
+    Listen["server.listen(options)"] --> Native["net or tls Server"]
+    Native --> Connection["Incoming Socket"]
+    Connection --> HttpStream["Server HTTP Stream"]
+    HttpStream --> Parse["Parse Request Headers"]
+    Parse --> Request["Incoming Message"]
+    Parse --> Response["Server Response"]
+    Request --> Body["Readable Request Body"]
+    Response --> Headers["writeHead or Implicit Headers"]
+    Headers --> Write["Writable Response Body"]
+    Write --> Chunk["Content-Length or Chunked Encoding"]
+    Chunk --> Socket["Socket"]

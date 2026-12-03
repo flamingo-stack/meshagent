@@ -1,0 +1,5 @@
+flowchart LR
+    Source["Source Emitter"] -->|"source event"| Sink["Forwarding Sink"]
+    Sink -->|"target event and arguments"| Target["Target Emitter"]
+    Target -->|"newListener when lazy"| Hook["Forwarding Hook"]
+    Source -->|"finalizer event"| Cleanup["Remove Sink and Target Reference"]

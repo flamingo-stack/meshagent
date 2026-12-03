@@ -1,0 +1,8 @@
+flowchart TD
+    Api["Gzip and Public API"] --> Utility["Runtime Utilities"]
+    Compress["Compression Pipeline"] --> Utility
+    Decompress["Decompression Pipeline"] --> Utility
+    Utility --> Version["Version and Compile Flags"]
+    Utility --> Errors["Error Messages"]
+    Utility --> Memory["Memory and Buffer Helpers"]
+    Utility --> Legacy["Legacy Pointer Compatibility"]

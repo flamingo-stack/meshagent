@@ -1,0 +1,11 @@
+flowchart LR
+    Script["Duktape Script"] -->|"require('ILibWebRTC')"| Module["Microscript Webrtc"]
+    Module --> Factory["WebRTC Connection Factory"]
+    Factory --> Connection["Peer Connection"]
+    Connection --> Channel["Data Channel"]
+    Channel --> Stream["Duktape Duplex Stream"]
+    Factory --> Wrapper["MicroStack WebRTC Wrapper"]
+    Wrapper --> Native["MicroStack WebRTC Engine"]
+    Native --> Transport["ICE, STUN, TURN, DTLS, SCTP"]
+    Module --> Events["Duktape Event Emitter"]
+    Events --> Script

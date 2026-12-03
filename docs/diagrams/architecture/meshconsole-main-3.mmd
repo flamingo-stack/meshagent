@@ -1,0 +1,11 @@
+flowchart TD
+    Start["Read Process Arguments"] --> Embedded["Check For Embedded JavaScript"]
+    Embedded --> Disabled{{"Explicitly Disabled?"}}
+    Disabled -->|"Yes"| None["Clear Embedded Script"]
+    Disabled -->|"No"| Existing["Retain Embedded Script"]
+    None --> Mode["Inspect Command Mode"]
+    Existing --> Mode
+    Mode --> Generated{{"Mode Requires Generated Script?"}}
+    Generated -->|"Yes"| Build["Build Or Decode Script"]
+    Generated -->|"No"| Host["Attach Current Script To Host"]
+    Build --> Host

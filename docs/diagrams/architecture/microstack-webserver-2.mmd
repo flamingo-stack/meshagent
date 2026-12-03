@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Client
+    participant Socket as "Async Server Socket"
+    participant Server as "Microstack Webserver"
+    participant Parser as "WebClient Parser"
+    participant Handler as "Application Handler"
+
+    Client->>Socket: Connect and send HTTP request
+    Socket->>Server: Create session and receive bytes
+    Server->>Parser: Parse headers and body
+    Parser-->>Server: Header, body buffer, and receive status
+    Server->>Server: Validate host, classify WebSocket, and select route
+    Server->>Handler: Invoke receive or virtual directory callback
+    Handler->>Server: Send or stream response
+    Server->>Socket: Queue response bytes
+    Socket-->>Server: Send queue drained
+    Server->>Server: Finish request and select close or keep-alive
+    Server-->>Client: HTTP response

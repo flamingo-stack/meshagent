@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Caller
+    participant Hmac as "HMAC API"
+    participant Usha as "USHA Context"
+    Caller->>Hmac: Select algorithm and key
+    Hmac->>Usha: Initialize keyed inner state
+    Caller->>Hmac: Supply message chunks
+    Hmac->>Usha: Hash message bytes
+    Caller->>Hmac: Request result
+    Hmac->>Usha: Complete inner and outer hashes
+    Usha-->>Hmac: Return digest bytes
+    Hmac-->>Caller: Copy digest and length

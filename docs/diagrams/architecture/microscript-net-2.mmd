@@ -1,0 +1,22 @@
+sequenceDiagram
+    participant JS as "Duktape Script"
+    participant Net as "net Module"
+    participant Sock as "Socket Adapter"
+    participant Native as "ILibAsyncSocket"
+    participant Stream as "Duplex Stream"
+
+    JS->>Net: createConnection(options)
+    Net->>Native: Create socket module
+    Net->>Sock: Push JavaScript socket
+    Sock->>Stream: Initialize stream callbacks
+    JS->>Sock: connect(options)
+    Sock->>Native: Resolve and connect host and port
+    Native-->>Sock: OnConnect callback
+    Sock-->>JS: Emit connect event
+    Native-->>Sock: OnData callback
+    Sock->>Stream: Write received bytes
+    Stream-->>JS: Emit data events
+    JS->>Stream: Write bytes
+    Stream->>Native: Send bytes
+    Native-->>Sock: OnSendOK callback
+    Sock->>Stream: Mark stream ready

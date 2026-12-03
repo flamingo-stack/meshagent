@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant App as "Application"
+    participant Ctx as "SSL_CTX"
+    participant Conn as "SSL Connection"
+    participant Peer as "TLS Peer"
+    participant Cache as "Session Cache"
+    App->>Ctx: Configure methods, credentials, and verification
+    App->>Conn: Create SSL and attach transport
+    Conn->>Peer: ClientHello or ServerHello exchange
+    Peer-->>Conn: Negotiated parameters and session state
+    Conn->>Cache: Store resumable SSL_SESSION
+    Conn-->>App: Handshake complete
+    App->>Conn: Read and write protected data
+    App->>Conn: Start a later connection
+    Conn->>Cache: Look up session or ticket
+    Cache-->>Conn: Resumption state
+    Conn->>Peer: Abbreviated or TLS 1.3 resumed handshake

@@ -1,317 +1,166 @@
 # MeshAgent Repository Overview
 
-**Repository:** https://github.com/flamingo-stack/meshagent  
-**Purpose:** Cross-platform, high-performance remote management agent powering Flamingo / OpenFrame and MeshCentral-compatible infrastructures.
+## Purpose
 
-MeshAgent is a native C/C++ remote management agent that provides:
+MeshAgent is a cross-platform native endpoint agent written primarily in C, with embedded Duktape-based Microscript support. It runs as a Windows, Linux, macOS, or POSIX service or executable and provides:
 
-- Secure control channel to a management server
-- Remote desktop (KVM) across Windows, Linux, and macOS
-- WebRTC data channels
-- Embedded JavaScript automation engine (Duktape)
-- TLS/DTLS cryptography via OpenSSL
-- High-performance asynchronous networking (Microstack)
-- JPEG-based screen streaming
-- Self-update and certificate-based authentication
+- Authenticated WebSocket communication with a Mesh server.
+- Remote delivery and execution of MeshCore JavaScript.
+- Persistent configuration and script state.
+- Secure self-update and executable-signature verification.
+- Platform-specific system and network inspection.
+- Optional remote keyboard, video, and mouse sessions.
+- Native networking, cryptography, compression, storage, and process-management services.
+- WebRTC data-channel support for applications and remote-control workflows.
 
-It is architected as a modular, layered runtime composed of reusable subsystems.
+The repository also contains embedded third-party and compatibility components, including JPEG, zlib, OpenSSL headers, no-TLS cryptography, WebRTC support, and browser-oriented WebRTC samples.
 
----
-
-# End-to-End Architecture
-
-The following diagram illustrates the full runtime architecture of MeshAgent:
+## End-to-End Architecture
 
 ```mermaid
 flowchart TD
-    Server["Management Server"] --> TLS["TLS WebSocket Control Channel"]
-    TLS --> AgentCore["Meshcore Agent"]
+    Process["Meshconsole Executable"] --> Host["MeshAgent Host"]
+    Host --> Config["Configuration and SimpleDataStore"]
+    Host --> Runtime["Duktape Microscript Runtime"]
+    Host --> Control["Authenticated WebSocket Control Channel"]
+    Host --> Platform["Platform Adapters"]
+    Host --> Kvm["Optional KVM Subsystem"]
 
-    subgraph Runtime["MeshAgent Runtime"]
-        AgentCore --> Microstack["Microstack Core"]
-        AgentCore --> ScriptEngine["Microscript (Duktape)"]
-        AgentCore --> KVM["Platform KVM Engine"]
-        AgentCore --> DataStore["SimpleDataStore"]
-        AgentCore --> Update["Self-Update Engine"]
-    end
+    Control --> Server["Mesh Server or OpenFrame Control Plane"]
+    Control --> Commands["JSON and Binary Commands"]
+    Commands --> Runtime
+    Runtime --> Modules["Native Microscript Modules"]
 
-    Microstack --> WebRTC["WebRTC (ICE / DTLS / SCTP)"]
-    Microstack --> HTTP["HTTP / WebSocket"]
-    Microstack --> AsyncSockets["Async TCP / UDP"]
+    Modules --> Network["TCP, TLS, UDP, HTTP, and WebRTC"]
+    Modules --> Files["Filesystem and Process APIs"]
+    Modules --> Crypto["Hashing, Certificates, and Signing"]
+    Modules --> Streams["Readable, Writable, and Duplex Streams"]
 
-    KVM --> JPEG["Jpeg Turbo Core"]
-    KVM --> OS["OS Graphics & Input APIs"]
+    Platform --> SystemInfo["System and Network Information"]
+    Platform --> Install["Installation and Permissions"]
+    Platform --> Security["Signature and Certificate Checks"]
 
-    AgentCore --> OpenSSL["OpenSSL Core"]
-    WebRTC --> OpenSSL
+    Kvm --> Capture["Display Capture and Tile Detection"]
+    Capture --> Jpeg["JPEG Compression"]
+    Kvm --> Input["Keyboard and Mouse Input"]
+    Kvm --> Control
 ```
 
----
-
-# Runtime Flow (Control + KVM Example)
+## Runtime Data Flow
 
 ```mermaid
 sequenceDiagram
-    participant Agent
-    participant Server
-    participant Browser
+    participant Server as Mesh Server
+    participant Agent as MeshAgent Host
+    participant Script as Microscript Runtime
+    participant Native as Native Modules
+    participant Platform as Platform APIs
 
-    Agent->>Server: WebSocket Upgrade (TLS)
-    Server->>Agent: AuthRequest
-    Agent->>Server: AuthVerify (Cert + Signature)
-    Server->>Agent: AuthConfirm
-
-    Browser->>Server: Start Remote Desktop
-    Server->>Agent: KVM Command
-
-    Agent->>Agent: Capture Screen
-    Agent->>Agent: JPEG Compress Tiles
-    Agent->>Browser: Stream via WebRTC DataChannel
+    Server->>Agent: Authenticated command or MeshCore update
+    Agent->>Agent: Validate, persist, and schedule command
+    Agent->>Script: Dispatch JSON or binary operation
+    Script->>Native: Use networking, storage, process, or crypto API
+    Native->>Platform: Perform platform-specific operation
+    Platform-->>Native: Result or event
+    Native-->>Script: Callback, stream data, or event
+    Script-->>Agent: Script result or control request
+    Agent-->>Server: Response, telemetry, or updated state
 ```
 
----
+## Core Repository Layers
 
-# Repository Structure & Core Modules
+### Meshconsole Main
 
-MeshAgent is composed of the following major modules:
+The executable entry point is implemented in [`meshconsole/main.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshconsole/main.c). It translates platform-specific arguments into MeshAgent startup behavior, configures signals and exception handling, optionally prepares embedded JavaScript, starts the native host, and returns its exit code.
 
----
+### Meshcore Agentcore
 
-## 1️⃣ Meshcore Agent (`meshcore`)
+[Meshcore Agentcore](https://github.com/flamingo-stack/meshagent/tree/main/meshcore) is the primary native runtime. It coordinates:
 
-**Role:** Orchestrator and runtime container.
+- Agent lifecycle and event-chain ownership.
+- Configuration loading and persistent state.
+- Duktape heap and Microscript integration.
+- Authenticated WebSocket communication.
+- MeshCore delivery and execution.
+- Connection retry, proxy, DNS, and discovery behavior.
+- Self-update coordination.
+- Optional KVM and certificate-provider integration.
 
-- Control channel management
-- Certificate authentication
-- CoreModule JavaScript execution
-- Remote desktop session routing
-- Self-update mechanism
-- Persistent configuration
+The main implementation is [`meshcore/agentcore.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshcore/agentcore.c).
 
-📖 Documentation:  
-`meshcore-agent`
+### Microscript Runtime
 
-Key structure:
-- `MeshAgentHostContainer`
-- `MeshCommand_BinaryPacket_*`
-- `SCRIPT_ENGINE_*`
-- `RemoteDesktop_Ptrs`
+The Microscript layer embeds Duktape and exposes native functionality to JavaScript. Its central components include:
 
----
+- [Duktape engine bindings](https://github.com/flamingo-stack/meshagent/tree/main/microscript).
+- [Script container](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_ScriptContainer.c).
+- [Common runtime helpers](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_Helpers.c).
+- [Event emitter implementation](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibduktape_EventEmitter.c).
+- [Readable, writable, and duplex streams](https://github.com/flamingo-stack/meshagent/tree/main/microscript).
+- Filesystem, networking, HTTP, UDP, process, debugger, compression, encryption, hashing, datastore, and WebRTC modules.
 
-## 2️⃣ Microstack Core (`microstack`)
+The script container can run code directly, in a worker thread, or in a separate process when stronger isolation is required.
 
-**Role:** Asynchronous networking and protocol stack.
+### Microstack Runtime
 
-- Non-blocking TCP/UDP sockets
-- HTTP client/server
-- WebSocket support
-- WebRTC (ICE, STUN, DTLS, SCTP)
-- Process pipes
-- Data store
-- Remote logging
-- IP monitoring
+Microstack supplies the event-driven native foundation used by MeshAgent and Microscript. Core services include:
 
-📖 Documentation:  
-`microstack-core`
+- Chain scheduling and callback dispatch.
+- Asynchronous TCP, UDP, and server sockets.
+- HTTP and WebSocket clients and servers.
+- Process pipes and child-process management.
+- Timers, threads, synchronization, parsers, and collections.
+- Network-address monitoring.
+- File-backed key/value storage.
+- Remote logging.
+- Cryptographic and WebRTC abstractions.
 
-Core subsystems:
-- Async Sockets
-- Web Client and Server
-- WebRTC
-- Cryptography
-- Data Store
-- Remote Logging
-- Process Pipe
+Important implementation areas include [`microstack/ILibParsers.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibParsers.c), [`microstack/ILibAsyncSocket.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibAsyncSocket.c), [`microstack/ILibWebClient.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibWebClient.c), and [`microstack/ILibWebServer.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibWebServer.c).
 
----
+### Security And Cryptography
 
-## 3️⃣ Microscript Duk (`microscript`)
+Security-related functionality is distributed across several layers:
 
-**Role:** Embedded JavaScript runtime layer.
+- `meshcore/signcheck.c` validates executable authenticity, integrity, architecture, and version compatibility.
+- `meshcore/wincrypto.cpp` and `meshcore/wincrypto-dualmode.cpp` provide Windows certificate, key, hashing, signing, and PKCS#7 operations.
+- `microstack/ILibCrypto.h` provides shared digest, certificate, signature, encryption, and random-data APIs.
+- `microstack/nossl/` supplies digest and HMAC primitives for builds without OpenSSL.
+- The embedded OpenSSL headers under `openssl/include/openssl` and `openssl-1.1.1f/include/openssl` define the TLS and cryptographic integration surface.
+- The OpenFrame TLS-checking module evaluates platform-native certificate trust and caches certificate verdicts.
 
-- Duktape engine
-- Node.js-like stream APIs
-- EventEmitter
-- File system bindings
-- WebRTC bindings
-- Crypto bindings
-- Script container isolation
+### Platform And KVM Modules
 
-📖 Documentation:  
-`microscript-duk`
+Platform-specific modules provide operating-system integration without changing the common agent runtime:
 
-Enables:
-- CoreModule execution
-- Secure remote automation
-- Plugin-style scripting
+- [Linux KVM](https://github.com/flamingo-stack/meshagent/tree/main/meshcore/KVM/Linux) captures X11 displays, detects changed tiles, compresses JPEG frames, injects input through XTest, and communicates through POSIX pipes.
+- [macOS KVM](https://github.com/flamingo-stack/meshagent/tree/main/meshcore/KVM/MacOS) uses CoreGraphics, IOKit, Carbon, Unix-domain sockets, LaunchAgents, and code-signature validation.
+- [Windows KVM](https://github.com/flamingo-stack/meshagent/tree/main/meshcore/KVM/Windows) captures desktop changes, compresses tiles, tracks cursor and keyboard state, and injects Win32 input.
+- [macOS platform support](https://github.com/flamingo-stack/meshagent/tree/main/meshcore/MacOS) handles installation, LaunchDaemon inspection, and privacy-permission checks.
+- `meshcore/meshinfo.c` collects network-interface and power-state information across supported operating systems.
 
----
+## Supporting Libraries And Samples
 
-## 4️⃣ Platform KVM Engines (`meshcore/KVM`)
+The repository also includes reusable or embedded support components:
 
-Implements cross-platform remote desktop:
+- `lib-jpeg-turbo/includes` — JPEG compression, decompression, transformation, and TurboJPEG interfaces.
+- `meshcore/zlib` — streaming DEFLATE, INFLATE, gzip framing, checksums, and gzip-file operations.
+- `microstack/webrtc` and `microstack/ILibWrapperWebRTC.c` — WebRTC signaling, ICE, TURN, DTLS, SCTP, and data-channel integration.
+- `samples/webrtc/C Sample` — native C WebRTC rendezvous and data-channel demonstration.
+- `samples/webrtc/C# Sample` — Windows Forms WebRTC demonstration with managed/native interop.
 
-### Windows
-- GDI/DXGI capture
-- Multi-monitor support
-- Touch injection
-- Secure desktop handling
+## Core Module Documentation
 
-📖 `meshcore-kvm-windows`
-
-### Linux
-- X11 / XShm framebuffer capture
-- Tile-based CRC diffing
-- XTest input injection
-
-📖 `meshcore-kvm-linux`
-
-### macOS
-- LaunchAgent reverse-connection model
-- CoreGraphics capture
-- Code-signature IPC validation
-- TCC permission handling
-
-📖 `meshcore-kvm-macos`
-
----
-
-## 5️⃣ Jpeg Turbo Core (`lib-jpeg-turbo/includes`)
-
-**Role:** High-performance JPEG compression engine.
-
-Used by:
-- KVM tile compression
-- Lossless transforms
-- TurboJPEG fast buffer APIs
-
-📖 `jpeg-turbo-core`
-
-Compression pipeline:
-
-```mermaid
-flowchart LR
-    RGB["RGB Frame Buffer"] --> DCT["Forward DCT"]
-    DCT --> Quant["Quantization"]
-    Quant --> Huff["Huffman Encoding"]
-    Huff --> JPEG["JPEG Tile Output"]
-```
-
----
-
-## 6️⃣ OpenSSL Core (`openssl-1.1.1f/include/openssl`)
-
-**Role:** Cryptographic foundation (OpenSSL 1.1.1f).
-
-- TLS / SSL
-- X.509 certificates
-- ASN.1 engine
-- RSA / EC / DH
-- Digest and MAC
-- CMS / PKCS7 / PKCS12
-
-📖 `openssl-core`
-
----
-
-## 7️⃣ OpenSSL Include (`openssl/include/openssl`)
-
-**Role:** OpenSSL 3.x header interface layer.
-
-- Provider-based architecture
-- EVP_KDF / EVP_MAC
-- OSSL_PARAM
-- Modernized crypto abstraction
-
-📖 `openssl-include`
-
----
-
-## 8️⃣ WebRTC Samples (`samples/webrtc`)
-
-Reference implementations:
-
-- C-based rendezvous server
-- Native Microstack WebRTC console sample
-- C# WinForms WebRTC wrapper
-
-📖 `samples-webrtc`
-
----
-
-# Core Design Principles
-
-### ✅ Event-Driven Architecture
-Built on `ILibChain` reactor pattern — single-threaded, non-blocking core.
-
-### ✅ Platform Abstraction
-KVM engines isolated per OS.
-
-### ✅ Secure-by-Default
-- TLS everywhere
-- Certificate pinning
-- Code-signature validation (macOS)
-- Secure desktop handling (Windows)
-
-### ✅ Modular Composition
-Each subsystem (JPEG, TLS, WebRTC, Scripting) can evolve independently.
-
-### ✅ Performance-Oriented
-- Tile-based differential encoding
-- CRC change detection
-- TurboJPEG acceleration
-- Zero-copy async sockets
-
----
-
-# High-Level Module Dependency Graph
-
-```mermaid
-flowchart TD
-    MeshcoreAgent["Meshcore Agent"]
-    Microstack["Microstack Core"]
-    Microscript["Microscript Duk"]
-    KVM["Platform KVM"]
-    JPEG["Jpeg Turbo Core"]
-    OpenSSL["OpenSSL"]
-
-    MeshcoreAgent --> Microstack
-    MeshcoreAgent --> Microscript
-    MeshcoreAgent --> KVM
-    MeshcoreAgent --> OpenSSL
-
-    KVM --> JPEG
-    Microstack --> OpenSSL
-    Microscript --> Microstack
-```
-
----
-
-# Summary
-
-The **meshagent** repository implements a complete, production-grade remote management agent with:
-
-- Secure TLS control channel
-- WebRTC streaming
-- Cross-platform remote desktop
-- Embedded scripting runtime
-- High-performance asynchronous networking
-- Certificate-based authentication
-- Self-updating capability
-
-It combines:
-
-- `meshcore-agent` (runtime orchestrator)
-- `microstack-core` (networking)
-- `microscript-duk` (JavaScript engine)
-- `meshcore-kvm-*` (remote desktop backends)
-- `jpeg-turbo-core` (screen compression)
-- `openssl-core` / `openssl-include` (cryptography)
-
-Together, these modules form a highly modular, portable, and security-focused remote management system suitable for MSP platforms such as Flamingo / OpenFrame.
-
----
-
-**Repository:**  
-https://github.com/flamingo-stack/meshagent
+| Module | Primary Role | Reference |
+| --- | --- | --- |
+| Meshconsole Main | Executable startup and platform dispatch | [`meshconsole/main.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshconsole/main.c) |
+| Meshcore Agentcore | Agent lifecycle, control channel, scripts, updates, and KVM coordination | [`meshcore/agentcore.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshcore/agentcore.c) |
+| Microscript Scriptcontainer | Duktape hosting, isolation, module loading, and script execution | [`ILibDuktape_ScriptContainer.c`](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_ScriptContainer.c) |
+| Microstack Parsers | Event chain, parsers, memory, collections, and platform utilities | [`ILibParsers.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibParsers.c) |
+| Microstack Webclient | Asynchronous HTTP, HTTPS, and WebSocket client behavior | [`ILibWebClient.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibWebClient.c) |
+| Microstack Webserver | HTTP server sessions, responses, upgrades, and authentication | [`ILibWebServer.c`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibWebServer.c) |
+| Microstack WebRTC | ICE, STUN, TURN, DTLS, SCTP, and data channels | [`ILibWebRTC.h`](https://github.com/flamingo-stack/meshagent/blob/main/microstack/ILibWebRTC.h) |
+| Microscript Filesystem | JavaScript filesystem, streams, and file watching | [`ILibDuktape_fs.c`](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_fs.c) |
+| Microscript UDP | Event-driven JavaScript UDP sockets and multicast support | [`ILibDuktape_Dgram.c`](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_Dgram.c) |
+| Microscript Genericmarshal | Native library loading, pointers, callbacks, and foreign-function calls | [`ILibDuktape_GenericMarshal.c`](https://github.com/flamingo-stack/meshagent/blob/main/microscript/ILibDuktape_GenericMarshal.c) |
+| JPEG Core | JPEG codec interfaces used by KVM capture pipelines | [`lib-jpeg-turbo/includes`](https://github.com/flamingo-stack/meshagent/tree/main/lib-jpeg-turbo/includes) |
+| OpenFrame Support | File logging and control-channel TLS certificate checks | [`meshcore`](https://github.com/flamingo-stack/meshagent/tree/main/meshcore) |

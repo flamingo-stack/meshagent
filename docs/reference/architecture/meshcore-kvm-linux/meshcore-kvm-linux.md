@@ -1,330 +1,186 @@
 # Meshcore Kvm Linux
 
-## Overview
+The Meshcore Kvm Linux module provides the Linux implementation of MeshAgent's remote keyboard, video, and mouse session. It connects to an X11 display, captures the desktop through the X shared-memory extension, divides frames into tiles, compresses changed tiles as JPEG data, and exchanges control and display data with a supervising process through POSIX pipes.
 
-The **Meshcore Kvm Linux** module implements the Linux-specific Keyboard, Video, and Mouse (KVM) engine for the MeshAgent platform. It enables remote desktop streaming and input injection on Linux systems using X11.
+The module also injects remote keyboard and mouse input through XTest, tracks keyboard modifier state through XKB, observes cursor changes through XFixes, supports display selection, and isolates capture work in a child process that can be restarted by the parent.
 
-This module is responsible for:
+## Scope and Responsibilities
 
-- Capturing the Linux desktop framebuffer using X11 and XShm
-- Splitting the screen into tiles for efficient change detection
-- Compressing tiles using JPEG
-- Injecting keyboard and mouse events via XTest and XKB
-- Managing display switching and cursor tracking
-- Running as a forked child process and communicating with the Meshcore Agent via pipes
+The module is organized around four source files:
 
-Meshcore Kvm Linux works in conjunction with the core agent and microstack infrastructure. For the generic KVM abstractions, see the parent KVM modules in the repository structure.
+- `linux_kvm.c` coordinates the KVM session, process lifecycle, X11 loading, frame capture, input packets, cursor and keyboard notifications, and pipe transport.
+- `linux_events.h` defines the dynamically loaded X11, XTest, and XKB entry points plus the key and mouse translation surface.
+- `linux_compression.c` owns the JPEG destination buffer and encodes RGB scanlines into a bounded output buffer.
+- `linux_tile.h` defines tile state and declares the screen-buffer, tile extraction, and compression operations used by the capture loop.
 
----
+The module depends on the shared MicroStack facilities for memory management, process pipes, timers, asynchronous I/O, and parser utilities. It also relies on the platform's X11 libraries and the JPEG implementation assembled by the surrounding build.
 
-## High-Level Architecture
+## Architecture Overview
 
 ```mermaid
 flowchart LR
-    Agent["Meshcore Agent"] -->|"Pipe IPC"| Relay["KVM Relay"]
-    Relay -->|"fork()"| Child["KVM Child Process"]
-
-    subgraph linux_kvm["Linux KVM Engine"]
-        Capture["X11 Frame Capture"]
-        TileEngine["Tile Engine"]
-        Compression["JPEG Compression"]
-        Input["Input Injection"]
-        Cursor["Cursor Tracking"]
-    end
-
-    Child --> Capture
-    Capture --> TileEngine
-    TileEngine --> Compression
-    Compression --> Relay
-
-    Relay -->|"Keyboard/Mouse Commands"| Input
-    Cursor --> Relay
+    Controller["MeshAgent KVM Controller"] -->|"Commands through master pipe"| Master["Linux KVM Relay"]
+    Master -->|"Fork and supervise"| Slave["KVM Capture Child"]
+    Slave -->|"Load symbols dynamically"| X11["X11 and XTest Libraries"]
+    Slave -->|"Capture root window"| XShm["XShm Image Capture"]
+    XShm -->|"Desktop pixels"| Tiles["Tile Extraction and CRC State"]
+    Tiles -->|"Changed RGB tiles"| JPEG["JPEG Compression"]
+    JPEG -->|"Framed tile packets"| Output["Child-to-Master Pipe"]
+    Output --> Controller
+    X11 -->|"Keyboard and mouse injection"| Input["Remote Input Actions"]
+    Controller -->|"Key and mouse packets"| Input
+    X11 -->|"Cursor and modifier events"| Events["Cursor and Keyboard State"]
+    Events --> Output
 ```
 
-### Key Concepts
+## Session Lifecycle
 
-- **Process Isolation**: The KVM engine runs in a forked child process.
-- **Shared Memory Capture**: Uses XShm for high-performance framebuffer access.
-- **Tile-Based Encoding**: Screen is divided into fixed-size tiles.
-- **CRC Change Detection**: Tiles are only transmitted if changed.
-- **Pipe-Based IPC**: Communication between agent and KVM child.
+A session is created by `kvm_relay_setup()`, which rejects duplicate sessions and delegates process creation to `kvm_relay_restart()`. The relay creates two POSIX pipes:
 
----
+- `master2slave` carries control packets from the parent to the capture child.
+- `slave2master` carries screen tiles, resolution changes, cursor updates, keyboard state, and error packets back to the parent.
 
-## Module Components
-
-The Meshcore Kvm Linux module is composed of four major areas:
-
-1. Linux Compression
-2. Linux Events
-3. Linux KVM Core
-4. Linux Tile Engine
-
----
-
-# Linux Compression
-
-**Core components:**
-- `jpeg_compress_struct`
-- `jpeg_destination_mgr`
-
-The Linux Compression layer provides JPEG encoding for tile image data.
-
-### Responsibilities
-
-- Configure libjpeg compression context
-- Allocate and grow output buffers dynamically
-- Encode RGB image buffers (4:4:4 sampling)
-- Forward compression errors to the KVM layer
-
-### Compression Flow
-
-```mermaid
-flowchart TD
-    ImageBuffer["RGB Tile Buffer"] --> Init["jpeg_create_compress"]
-    Init --> Config["Set Quality and Sampling"]
-    Config --> Encode["jpeg_write_scanlines"]
-    Encode --> Finish["jpeg_finish_compress"]
-    Finish --> Output["Compressed JPEG Buffer"]
-```
-
-### Key Characteristics
-
-- No chroma subsampling (1x1, 4:4:4)
-- Configurable quality level
-- Dynamic buffer expansion
-- Hard tile size limit via `MAX_TILE_SIZE`
-
-Compression is triggered by the tile engine after change detection.
-
----
-
-# Linux Events
-
-**Core components:**
-- `keymap_t`
-- `x11_struct`
-- `x11tst_struct`
-- `xkb_struct`
-
-The Linux Events layer provides abstraction over X11 dynamic loading and input injection.
-
-### Responsibilities
-
-- Dynamically load X11, XTest, XKB libraries
-- Translate virtual key codes to X11 keycodes
-- Inject keyboard and mouse events
-- Support Unicode key mapping
-- Track modifier state (NumLock, CapsLock, ScrollLock)
-
-### Input Injection Architecture
-
-```mermaid
-flowchart LR
-    AgentInput["Agent Input Packet"] --> Decoder["kvm_server_inputdata"]
-    Decoder --> KeyAction["KeyAction / KeyActionUnicode"]
-    Decoder --> MouseAction["MouseAction"]
-
-    KeyAction --> XTest["XTestFakeKeyEvent"]
-    MouseAction --> XTestMotion["XTestFakeMotionEvent"]
-```
-
-### Unicode Mapping Strategy
-
-- Convert Unicode to `UXXXX` string
-- Use `XStringToKeysym`
-- Dynamically map to unused keycode
-- Clean up mappings on shutdown
-
-This allows full Unicode input injection even when no direct keycode mapping exists.
-
----
-
-# Linux KVM Core
-
-**Core components:**
-- `XkbStateNotifyEvent`
-- `_XkbStateNotifyEvent`
-- `bitmapdata`
-- `bitmapdata2`
-- `kvm_keydata`
-- `sigaction`
-- `tileInfo_t`
-- `x11ext_struct`
-- `xfixes_struct`
-
-The Linux KVM Core coordinates screen capture, event handling, IPC messaging, cursor detection, and process lifecycle.
-
-## Process Model
+The child optionally changes identity with `setuid()`, configures crash-dump behavior, sets `XAUTHORITY` and `DISPLAY` from the supplied session values, and enters `kvm_server_mainloop()`. The parent registers an `ILibProcessPipe` read handler and broken-pipe handler so output is consumed asynchronously and unexpected child termination can be reported and scheduled for recovery.
 
 ```mermaid
 sequenceDiagram
-    participant Agent
-    participant Parent as "KVM Parent"
-    participant Child as "KVM Child"
+    participant Parent as "KVM Relay Parent"
+    participant Child as "KVM Capture Child"
+    participant X as "X Server"
+    participant Client as "Remote Client"
 
-    Agent->>Parent: Start KVM
-    Parent->>Child: fork()
-    Child->>Child: kvm_server_mainloop()
-    Child->>Parent: Screen Tiles
-    Parent->>Agent: Forward Tiles
-    Agent->>Parent: Input Packets
-    Parent->>Child: Forward Input
+    Parent->>Child: Create pipes and fork
+    Child->>X: Open DISPLAY and initialize extensions
+    X-->>Child: Screen, extension, and keyboard state
+    Child->>Parent: Resolution and display metadata
+    Parent->>Client: Forward session metadata
+    Client->>Parent: Control or input packet
+    Parent->>Child: Relay framed packet
+    Child->>X: Apply input or capture frame
+    X-->>Child: Pixels and X11 events
+    Child->>Parent: Tile, cursor, or state packet
+    Parent->>Client: Forward KVM output
 ```
 
-## Screen Capture Pipeline
+## X11 Integration
 
-1. Open X11 display
-2. Create shared memory image via XShm
-3. Capture root window
-4. Overlay cursor (optional)
-5. Convert to internal buffer
-6. Pass to tile engine
+### Dynamic Library Loading
 
-### Cursor Handling
+`kvm_set_x11_locations()` records the configured library paths and supplies defaults for X11, XTest, Xext, XFixes, and XKB-related libraries. `kvm_init()` uses `dlopen()` and `dlsym()` to populate the function tables declared in `linux_events.h` and the extension tables declared in `linux_kvm.c`.
 
-- Uses XFixes to detect cursor changes
-- Falls back to CRC-based alpha detection
-- Sends cursor type updates to agent
-- Optionally renders cursor directly into framebuffer
+This design avoids making every X11 symbol a direct link-time dependency. The loaded tables include operations for opening displays, querying screens, reading keyboard mappings, changing mappings, selecting events, capturing images with XShm, synthesizing input with XTest, reading cursor images with XFixes, and tracking modifiers with XKB. A missing extension therefore affects the related feature rather than changing the structure of the KVM protocol.
 
-## Display Switching
+### Display Initialization
 
-- Supports multiple X11 screens
-- Dynamically recalculates:
-  - Screen width
-  - Screen height
-  - Tile grid dimensions
-- Sends updated resolution packet
+`kvm_init()` opens the selected display, checks for XTest support, reads the screen width, height, and depth, and rejects displays with a depth below 15. It initializes a 32 by 32 pixel tile grid, a default compression setting, and the frame-rate timer. It then sends the initial resolution and display identifier to the parent and initializes tile state.
 
-## IPC Message Types
+The current display can be changed at runtime. The input handler updates `CURRENT_DISPLAY_ID`, and `CheckDesktopSwitch()` recalculates dimensions and tile counts, sends new display metadata, and resets tile state. The main loop also detects changes in the active display's dimensions or depth and performs the same reset path.
 
-Handled inside `kvm_server_inputdata()`:
+## Screen Capture and Tile Processing
 
-- Key events
-- Unicode key events
-- Mouse movement/click
-- Compression settings
-- Refresh
-- Pause
-- Frame rate changes
-- Display switching
+The capture loop opens an image display and uses XShm to create a shared-memory `XImage`. It attaches the shared segment, reads the root window with `XShmGetImage()`, and obtains a desktop buffer through `getScreenBuffer()`.
 
----
+Each frame is traversed by tile row and column. `tileInfo_t` stores a CRC and a `TILE_FLAGS_ENUM` value for each tile. The flags distinguish work still needing a CRC, tiles already sent, tiles marked but not sent, and tiles known not to require transmission. `getTileAt()` extracts a tile and prepares its encoded output. The resulting packet is written to the child-to-parent pipe and the temporary buffer is released.
 
-# Linux Tile Engine
-
-**Core component:**
-- `tileInfo_t`
-
-The Tile Engine optimizes bandwidth by dividing the screen into fixed-size tiles.
-
-### Tile Structure
-
-```text
-struct tileInfo_t {
-    int crc;
-    enum TILE_FLAGS_ENUM flag;
-}
-```
-
-### Tile Flags
-
-- `TILE_TODO`
-- `TILE_SENT`
-- `TILE_MARKED_NOT_SENT`
-- `TILE_DONT_SEND`
-
-### Tile Workflow
+A refresh packet marks every tile as dirty by resetting CRC values and flags. This forces the next capture pass to regenerate the complete visible desktop. A display-size change also recreates the tile state because previous CRCs no longer describe the new frame geometry.
 
 ```mermaid
 flowchart TD
-    Capture["Full Screen Buffer"] --> Split["Divide Into 32x32 Tiles"]
-    Split --> CRC["Compute CRC"]
-    CRC --> Compare{"CRC Changed?"}
-    Compare -->|"Yes"| Compress["JPEG Compress Tile"]
-    Compare -->|"No"| Skip["Do Not Send"]
-    Compress --> Send["Send Tile Packet"]
+    Start["Capture loop iteration"] --> Reset["Mark tile work and check display"]
+    Reset --> Capture["Capture root window with XShm"]
+    Capture --> Buffer["Build desktop pixel buffer"]
+    Buffer --> Tile["Extract next 32 by 32 tile"]
+    Tile --> Changed{{"Tile changed or required?"}}
+    Changed -->|"No"| Next["Advance to next tile"]
+    Changed -->|"Yes"| Encode["Compress tile and build packet"]
+    Encode --> Send["Write packet to parent pipe"]
+    Send --> Next
+    Next --> More{{"More tiles?"}}
+    More -->|"Yes"| Tile
+    More -->|"No"| Sleep["Wait for frame-rate interval"]
+    Sleep --> Start
 ```
 
-### Characteristics
+The source exposes `set_tile_compression()` and the compression packet can update compression type, compression level, scaling factor, and frame interval. The implementation of the tile encoder is declared by `linux_tile.h`; the supplied core components show its state contract, while the JPEG buffer implementation is defined in `linux_compression.c`.
 
-- Default tile size: 32x32
-- CRC-based change detection
-- Adjustable compression level
-- Adjustable scaling factor
-- Adjustable frame rate timer
+## JPEG Compression
 
----
+`write_JPEG_buffer()` accepts an RGB sample buffer, image dimensions, and a quality value. It configures libjpeg for three input components and `JCS_RGB`, disables chroma subsampling by selecting 1 by 1 sampling factors for all components, and writes scanlines until the image is complete.
 
-## Cursor Rendering and BitBlt
+The module supplies libjpeg with a custom `jpeg_destination_mgr`. `init_destination()` allocates an initial output buffer, `empty_output_buffer()` grows it in `MAX_BUFFER` increments, and `term_destination()` trims the allocation to the number of bytes actually written. `MAX_TILE_SIZE` defaults to 65,500 bytes unless `JPEGMAXBUF` overrides it. If the encoded tile exceeds that limit, the destination is invalidated instead of returning an oversized tile.
 
-The module includes custom alpha blending logic:
+JPEG errors are formatted into `jpegLastError`. When a default error callback is installed, `jpeg_error_handler()` forwards the message and terminates the failing path. The KVM server installs `kvm_server_jpegerror()`, which sends a framed `MNG_ERROR` message to the parent.
 
-- Extract cursor bitmap
-- Perform rectangle extraction
-- Overlay onto framebuffer
-- Optionally invert colors for visibility
+## Remote Input
 
-This allows remote cursor display even when native cursor rendering is unavailable.
+`kvm_server_inputdata()` parses the two-field network-order packet header and dispatches supported commands:
 
----
+- Unicode key packets call `KeyActionUnicode()` when the packet represents a key-down action.
+- Virtual-key packets call `KeyAction()` for ordinary key transitions.
+- Mouse packets carry coordinates, button flags, and optionally a wheel value and call `MouseAction()`.
+- Compression packets update tile compression and optional scaling and frame-rate values.
+- Refresh packets invalidate all tile state.
+- Pause packets update the remote pause flag.
+- Frame-rate packets update the capture interval within the accepted range.
+- Display-list packets request the available X11 screens.
+- Display-selection packets switch the active screen on the next loop pass.
 
-## Lifecycle Management
+`keymap_t` associates an X11 keysym with a Windows-compatible virtual-key value. The event implementation exposes mouse actions, ordinary key actions, Unicode key actions, and cleanup for temporary Unicode mappings. For a Unicode character, the Linux implementation formats an Xorg Unicode keysym, finds an unused keycode, installs a temporary mapping, injects the event, and can later remove the mapping.
 
-### Startup
+## Cursor and Keyboard State
 
-1. `kvm_relay_setup()`
-2. `fork()`
-3. `kvm_server_mainloop()`
-4. Initialize X11 and extensions
-5. Send resolution and display info
+The capture child opens a separate cursor display and subscribes to XFixes cursor notifications. Cursor names such as `left_ptr`, `xterm`, `hand1`, `watch`, and resize cursors are translated into the module's `KVM_MouseCursors` values. If a cursor name is unavailable, `kvm_fetch_currentCursor()` hashes cursor alpha data and uses known desktop cursor signatures as a fallback.
 
-### Shutdown
+The cursor image is composited into the captured desktop when remote mouse rendering is enabled or when the local pointer has moved. The module then sends a cursor-type packet and can temporarily report `KVM_MouseCursor_NONE` while the cursor pixels are rendered into the frame.
 
-- Signal handler sets `g_shutdown`
-- Unmap Unicode keys
-- Close displays
-- Free shared memory
-- Free tile buffers
-- Terminate child process
+XKB state notifications are selected for the core keyboard. The module reports Num Lock, Scroll Lock, and Caps Lock as a compact bit field in `MNG_KVM_KEYSTATE` packets. The initial state is sent during `kvm_init()`, and later state changes are sent when the corresponding XKB event indicates a key release.
 
----
+## Pipe Framing and Error Handling
 
-## Performance Characteristics
+The parent-side `kvm_relay_readSink()` recognizes normal packets using a two-byte type and two-byte size header. It also handles jumbo packets with a four-byte payload length. It invokes the registered write handler only after a complete packet is present, preserving incomplete data for a later read.
 
-- Shared memory capture (XShm)
-- Tile-level differential encoding
-- JPEG compression per tile
-- Adjustable frame pacing
-- Non-blocking pipe I/O
+Errors use the same framed protocol. Display-open failures and JPEG failures are converted to `MNG_ERROR` messages. A broken child pipe schedules a delayed notification through the MicroStack lifetime manager and reports that the KVM child exited unexpectedly.
 
-This design enables efficient remote desktop streaming even on constrained systems.
+`kvm_relay_feeddata()` writes control data to the child pipe and calls `fsync()` after the write. `kvm_relay_reset()` sends a refresh packet. `kvm_cleanup()` sets the shutdown flag, terminates the child with `SIGTERM`, waits for it, and clears restart accounting.
 
----
+## Timing, State, and Resource Cleanup
 
-## Interaction With Other Modules
+The main loop uses a nonblocking `select()` pass to inspect control input and cursor events, then sleeps according to `FRAME_RATE_TIMER`. The default interval is 100 milliseconds, and accepted runtime values are constrained to prevent an invalid or excessively aggressive capture schedule.
 
-Meshcore Kvm Linux integrates with:
+At shutdown, the child closes pipe descriptors, removes temporary Unicode mappings, closes event and cursor displays, frees tile rows and tile state, releases the desktop buffer, detaches and removes shared-memory segments, and closes the active image display. The parent waits for the child before declaring the session cleaned up.
 
-- **Meshcore Agent** for command routing and transport
-- **Microstack Core** for IPC and process pipe management
-- **JPEG Turbo Core** for compression primitives
+## Operational Requirements
 
-The Linux implementation parallels the macOS and Windows KVM modules but uses X11-specific mechanisms.
+A working Linux KVM session requires:
 
----
+- An accessible X11 server identified by `DISPLAY`.
+- Credentials for that server, supplied through `XAUTHORITY` when required.
+- X11, XTest, Xext, XFixes, and XKB libraries discoverable at the configured paths.
+- XTest support for remote keyboard and mouse injection.
+- XShm support for efficient screen capture.
+- A display depth of at least 15 bits.
+- Permission to create System V shared-memory segments and to use the configured child identity.
 
-## Summary
+The module records diagnostic information in `/tmp/master` and, when slave logging is enabled, `/tmp/slave`. These paths and the contents of diagnostic messages should be treated as deployment-specific implementation details rather than a stable external interface.
 
-The **Meshcore Kvm Linux** module provides a fully self-contained Linux remote desktop engine built on top of X11. Its architecture combines:
+## Core Data Structures
 
-- Shared memory framebuffer capture
-- Tile-based delta encoding
-- JPEG compression
-- XTest input injection
-- Cursor tracking via XFixes
-- Process isolation via fork
-- Pipe-based IPC integration
+| Component | Responsibility |
+| --- | --- |
+| `x11_struct` | Function table for core Xlib operations, display access, pointer queries, keyboard mappings, and event processing. |
+| `x11tst_struct` | Function table for XTest mouse and keyboard synthesis. |
+| `xkb_struct` | Function table for XKB state queries, modifier locking, extension discovery, and event selection. |
+| `x11ext_struct` | Function table for XShm image creation, attachment, capture, and detachment. |
+| `xfixes_struct` | Function table for cursor-change subscription and cursor-image retrieval. |
+| `kvm_keydata` | Delayed key event data containing delay, transition direction, and key data. |
+| `tileInfo_t` | Per-tile CRC and transmission-state record. |
+| `bitmapdata` and `bitmapdata2` | Packed pixel representations used by cursor compositing and rectangle operations. |
+| `jpeg_compress_struct` | libjpeg compression context used while encoding RGB data. |
+| `jpeg_destination_mgr` | libjpeg output callbacks backed by the module-managed JPEG buffer. |
+| `XkbStateNotifyEvent` | Layout of the XKB state notification consumed by the event loop. |
 
-This design ensures performance, modularity, and safe isolation from the main MeshAgent process while enabling full-featured remote desktop functionality on Linux systems.
+## Extension and Maintenance Notes
+
+The Linux implementation is intentionally separate from the macOS and Windows KVM modules because display capture, event injection, process isolation, and IPC primitives differ by operating system. Changes to packet types or shared KVM behavior should therefore be checked against the platform siblings before changing this module's wire behavior.
+
+The most sensitive invariants are packet lengths, network byte order, tile dimensions, JPEG size limits, X11 display lifetime, and pipe ownership after `fork()`. Any change to these areas should be validated with a complete session that exercises initial capture, refresh, display switching, keyboard state changes, cursor updates, child restart, and cleanup.

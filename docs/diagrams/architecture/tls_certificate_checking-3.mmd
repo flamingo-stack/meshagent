@@ -1,0 +1,24 @@
+sequenceDiagram
+    participant Channel as Control Channel
+    participant Check as Tls Certificate Checking
+    participant Worker as Background Worker
+    participant OS as Operating System
+    participant Cache as Verdict Cache
+    Channel->>Check: Provide leaf, chain, and host
+    Check->>Cache: Search host and chain key
+    alt Fresh cached result
+        Cache-->>Check: Verdict and reason
+        Check-->>Channel: Trusted or Not Trusted
+    else Cache miss
+        Check->>Worker: Copy job and start worker
+        Worker->>OS: Evaluate platform trust policy
+        OS-->>Worker: Platform verdict
+        Worker->>Cache: Publish completed job
+        Check->>Cache: Collect and read result
+        alt Worker completed within wait window
+            Cache-->>Check: Verdict and reason
+            Check-->>Channel: Trusted or Not Trusted
+        else Worker still running
+            Check-->>Channel: Pending
+        end
+    end

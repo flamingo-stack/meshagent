@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant Script as Microscript Script
+    participant Child as Child Process Object
+    participant Pipe as ILibProcessPipe
+    participant Native as Operating System Process
+    participant Out as stdout Readable Stream
+    participant In as stdin Writable Stream
+
+    Script->>Child: execFile(target, args, options)
+    Child->>Pipe: SpawnProcessEx4()
+    Pipe->>Native: Create process and pipes
+    Native-->>Pipe: stdout bytes
+    Pipe-->>Out: WriteData(bytes)
+    Out-->>Script: Readable stream data
+    Script->>In: write(bytes)
+    In->>Pipe: WriteStdIn(bytes)
+    Pipe->>Native: Deliver stdin bytes
+    Script->>In: end()
+    In->>Pipe: CloseStdIn()

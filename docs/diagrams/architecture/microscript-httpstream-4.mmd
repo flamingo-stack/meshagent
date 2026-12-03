@@ -1,0 +1,14 @@
+flowchart TD
+    HttpData["HttpStream Data"] --> Duplex["Duplex Stream"]
+    HttpData --> WebClient["ILibWebClient Data Object"]
+    Duplex --> Readable["Readable Body Stream"]
+    Duplex --> Writable["Writable Request or Response Stream"]
+    ClientState["Client Request Write Data"] --> Transform["Request Transform"]
+    Transform --> Agent["HTTP Agent"]
+    Agent --> Socket["Native Socket"]
+    ResponseState["Server Response State"] --> Writable
+    WebState["WebSocket State"] --> Encoded["Encoded Stream"]
+    WebState --> Decoded["Decoded Stream"]
+    Encoded --> Socket
+    Incoming["Incoming Message"] --> Readable
+    Incoming --> Digest["Digest Helpers"]

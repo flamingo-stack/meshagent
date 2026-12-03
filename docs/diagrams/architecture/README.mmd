@@ -1,21 +1,26 @@
 flowchart TD
-    Server["Management Server"] --> TLS["TLS WebSocket Control Channel"]
-    TLS --> AgentCore["Meshcore Agent"]
+    Process["Meshconsole Executable"] --> Host["MeshAgent Host"]
+    Host --> Config["Configuration and SimpleDataStore"]
+    Host --> Runtime["Duktape Microscript Runtime"]
+    Host --> Control["Authenticated WebSocket Control Channel"]
+    Host --> Platform["Platform Adapters"]
+    Host --> Kvm["Optional KVM Subsystem"]
 
-    subgraph Runtime["MeshAgent Runtime"]
-        AgentCore --> Microstack["Microstack Core"]
-        AgentCore --> ScriptEngine["Microscript (Duktape)"]
-        AgentCore --> KVM["Platform KVM Engine"]
-        AgentCore --> DataStore["SimpleDataStore"]
-        AgentCore --> Update["Self-Update Engine"]
-    end
+    Control --> Server["Mesh Server or OpenFrame Control Plane"]
+    Control --> Commands["JSON and Binary Commands"]
+    Commands --> Runtime
+    Runtime --> Modules["Native Microscript Modules"]
 
-    Microstack --> WebRTC["WebRTC (ICE / DTLS / SCTP)"]
-    Microstack --> HTTP["HTTP / WebSocket"]
-    Microstack --> AsyncSockets["Async TCP / UDP"]
+    Modules --> Network["TCP, TLS, UDP, HTTP, and WebRTC"]
+    Modules --> Files["Filesystem and Process APIs"]
+    Modules --> Crypto["Hashing, Certificates, and Signing"]
+    Modules --> Streams["Readable, Writable, and Duplex Streams"]
 
-    KVM --> JPEG["Jpeg Turbo Core"]
-    KVM --> OS["OS Graphics & Input APIs"]
+    Platform --> SystemInfo["System and Network Information"]
+    Platform --> Install["Installation and Permissions"]
+    Platform --> Security["Signature and Certificate Checks"]
 
-    AgentCore --> OpenSSL["OpenSSL Core"]
-    WebRTC --> OpenSSL
+    Kvm --> Capture["Display Capture and Tile Detection"]
+    Capture --> Jpeg["JPEG Compression"]
+    Kvm --> Input["Keyboard and Mouse Input"]
+    Kvm --> Control

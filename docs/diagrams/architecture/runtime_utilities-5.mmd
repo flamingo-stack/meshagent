@@ -1,0 +1,8 @@
+flowchart TD
+    Operation["Zlib Operation"] --> Result["Numeric Result Code"]
+    Result --> Translate["zError"]
+    Translate --> Message["Human-Readable Message"]
+    Message --> Log["Caller Diagnostic"]
+    Result --> DebugCheck{"Debug assertion or fatal condition?"}
+    DebugCheck -->|"Yes"| DebugError["z_error prints and exits"]
+    DebugCheck -->|"No"| Continue["Caller handles status"]

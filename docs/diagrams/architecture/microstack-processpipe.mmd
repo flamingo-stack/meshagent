@@ -1,0 +1,14 @@
+flowchart TD
+    Chain["ILibChain"] --> Manager["ILibProcessPipe Manager"]
+    Manager --> Active["Active Pipe List"]
+    Manager --> Process["Process Object"]
+    Process --> StdIn["Standard Input Pipe"]
+    Process --> StdOut["Standard Output Pipe"]
+    Process --> StdErr["Standard Error Pipe"]
+    StdIn --> WriteQueue["Write Queue"]
+    StdOut --> ReadBuffer["Read Buffer"]
+    StdErr --> ReadBuffer
+    Process --> Child["Operating-System Process"]
+    Child --> StdOut
+    Child --> StdErr
+    StdIn --> Child

@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller as "Caller"
+    participant CMS as "CMS Layer"
+    participant EVP as "EVP Cipher Layer"
+    participant ASN1 as "ASN.1 Encoder"
+    participant BIO as "BIO Stream"
+
+    Caller->>CMS: Create or load content
+    CMS->>EVP: Select AES cipher and initialize context
+    Caller->>CMS: Supply plaintext through BIO
+    CMS->>EVP: Encrypt content and wrap recipient keys
+    CMS->>ASN1: Build CMS structures
+    ASN1->>BIO: Write DER or S/MIME output
+    BIO-->>Caller: Encoded message

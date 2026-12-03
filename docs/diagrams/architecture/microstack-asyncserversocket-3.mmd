@@ -1,0 +1,21 @@
+flowchart TD
+    Start["Server Module Created"] --> Bind["Create and Bind Listener"]
+    Bind --> Pool["Create Fixed Connection Pool"]
+    Pool --> Ready["Enter Chain Select Loop"]
+    Ready --> Capacity{{"Connection Slot Available?"}}
+    Capacity -->|"No"| Ready
+    Capacity -->|"Yes"| Readable{{"Listener Readable?"}}
+    Readable -->|"No"| Ready
+    Readable -->|"Yes"| Accept["Accept Non-Blocking Connection"]
+    Accept --> TLS{{"TLS Context Configured?"}}
+    TLS -->|"Yes"| Handshake["Start Server TLS Session"]
+    TLS -->|"No"| Connected["Invoke OnConnect"]
+    Handshake --> Connected
+    Connected --> Data["Forward Bytes to OnReceive"]
+    Data --> Send["Queue Application Response"]
+    Send --> Drain["Invoke OnSendOK When Needed"]
+    Drain --> Data
+    Data --> Closed{{"Connection Closed?"}}
+    Closed -->|"No"| Data
+    Closed -->|"Yes"| Disconnect["Invoke OnDisconnect and Release Slot"]
+    Disconnect --> Ready

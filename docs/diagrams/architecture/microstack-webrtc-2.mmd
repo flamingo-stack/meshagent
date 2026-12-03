@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant App as Application
+    participant WebRTC as Microstack Webrtc
+    participant ICE as ICE and STUN
+    participant DTLS as DTLS
+    participant SCTP as SCTP
+    participant Peer as Remote Peer
+
+    App->>WebRTC: Create ICE offer
+    WebRTC->>ICE: Gather candidates and run checks
+    ICE->>Peer: Exchange connectivity information
+    Peer-->>ICE: Return offer or answer details
+    ICE->>DTLS: Select a reachable candidate pair
+    DTLS->>Peer: Establish protected session
+    DTLS->>SCTP: Create transport
+    SCTP->>Peer: Negotiate data channels
+    App->>WebRTC: Send data
+    WebRTC->>SCTP: Deliver outbound message
+    SCTP-->>App: Deliver inbound data

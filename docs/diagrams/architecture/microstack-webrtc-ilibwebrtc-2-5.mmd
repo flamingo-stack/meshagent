@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Receive server or peer endpoint"] --> Family{{"Which address family?"}}
+    Family -->|"IPv4"| V4["Store as sockaddr_in"]
+    Family -->|"IPv6"| V6["Store as sockaddr_in6"]
+    Family -->|"Generic API boundary"| Generic["Pass as sockaddr"]
+    V4 --> Operation["Run STUN, TURN, or socket operation"]
+    V6 --> Operation
+    Generic --> Operation
+    Operation --> Callback["Deliver result through callback"]
+    Callback --> End["Continue ICE or relay processing"]

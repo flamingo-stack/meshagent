@@ -1,0 +1,15 @@
+flowchart LR
+    Chain["Microstack Chain"] --> WebServer["Microstack Webserver"]
+    WebServer --> AsyncServer["Async Server Socket"]
+    AsyncServer --> Session["HTTP Session"]
+    Session --> WebClient["WebClient Parser"]
+    WebClient --> Dispatch["Request Dispatch"]
+    Dispatch --> DefaultHandler["Session Receive Handler"]
+    Dispatch --> VirtualDirectory["Virtual Directory Handler"]
+    Session --> Response["HTTP Response Pipeline"]
+    Response --> AsyncServer
+    Session --> WebSocket["WebSocket Framing"]
+    Session --> TLS["TLS Context"]
+    WebServer --> Logging["Remote Logging"]
+    WebClient --> Parsers["Microstack Parsers"]
+    Response --> Crypto["Crypto Utilities"]

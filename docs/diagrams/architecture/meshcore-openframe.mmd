@@ -1,0 +1,10 @@
+flowchart LR
+    Agent["MeshAgent Process"] --> Logger["OpenFrame File Logger"]
+    Agent --> Tls["OpenFrame TLS Check"]
+    Logger --> Streams["stdout and stderr"]
+    Logger --> LogFile["meshcentral-agent.log"]
+    LogFile --> Archive["Compressed log archive"]
+    Tls --> Chain["Presented certificate chain"]
+    Chain --> Platform["Windows or macOS trust API"]
+    Platform --> Cache["Short-lived verdict cache"]
+    Cache --> Agent

@@ -1,0 +1,10 @@
+flowchart TD
+    Request["HTTP Upgrade Request"] --> Validate["Read Sec-WebSocket-Key"]
+    Validate --> Accept["Calculate SHA-1 Accept Value"]
+    Accept --> Switching["Send 101 Switching Protocols"]
+    Switching --> Mode["Switch Session Transport Mode"]
+    Mode --> Frames["Parse WebSocket Frames"]
+    Frames --> Data["Deliver Text or Binary Data"]
+    Frames --> Control["Handle Ping, Pong, or Close"]
+    Data --> Application["Application Receive Handler"]
+    Application --> Send["Send Framed Response"]

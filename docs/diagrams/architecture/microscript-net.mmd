@@ -1,0 +1,16 @@
+flowchart LR
+    Script["Duktape Script"] --> Loader["Duktape Module Loader"]
+    Loader --> Net["net Module"]
+    Loader --> TLS["tls Module"]
+    Loader --> Tunnel["global-tunnel Module"]
+    Loader --> Address["ip-address Module"]
+    Net --> Socket["Socket Adapter"]
+    Net --> Server["Server Adapter"]
+    TLS --> Secure["OpenSSL TLS Adapter"]
+    Socket --> Duplex["Duktape Duplex Stream"]
+    Server --> Session["Server Session Stream"]
+    Socket --> AsyncSocket["ILibAsyncSocket"]
+    Server --> AsyncServer["ILibAsyncServerSocket"]
+    Duplex --> Chain["MicroStack Chain"]
+    Secure --> Crypto["ILibCrypto and OpenSSL"]
+    Tunnel --> AsyncSocket

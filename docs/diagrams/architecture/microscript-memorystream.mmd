@@ -1,0 +1,7 @@
+flowchart TD
+    Script["Microscript Code"] -->|"require('MemoryStream')"| Loader["Duktape Module Search"]
+    Loader -->|"constructor"| Object["MemoryStream Object"]
+    Object -->|"stream methods"| Duplex["ILibDuktape_DuplexStream"]
+    Duplex -->|"OnWrite"| Accumulator["Memory Accumulator"]
+    Accumulator -->|"resize and copy"| DynamicBuffer["Duktape Dynamic Buffer"]
+    Object -->|"buffer getter"| Result["Node.js-Compatible Buffer View"]

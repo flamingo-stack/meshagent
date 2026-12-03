@@ -1,243 +1,149 @@
+
 # Development Environment Setup
 
-This guide covers the recommended IDEs, editor configuration, required development tools, and environment variables for contributing to MeshAgent.
+MeshAgent is a cross-platform native endpoint agent, written primarily in C with an embedded Duktape-based "Microscript" JavaScript runtime, plus supporting C++ components (Windows crypto, KVM input/capture) and vendored third-party libraries (OpenSSL, zlib, libjpeg-turbo). There is no `package.json` or `pom.xml` in this repository — it is built with native toolchains (`gcc`/`clang`/MSVC), not npm or Maven. This guide covers the editor, tools, and environment variables you need to work productively in this codebase.
 
----
+> For the architectural big picture before you start editing code, see [`../../reference/architecture/README.md`](../../reference/architecture/README.md) and the generated [`ecosystem.md`](../../reference/architecture/ecosystem.md). MeshAgent currently publishes no artifact consumed by another indexed repository and the index coverage is partial, so treat this as a standalone native codebase rather than a package with downstream consumers.
 
-## Recommended IDEs and Editors
+## Before You Start
 
-### Visual Studio Code (Recommended for all platforms)
+Read [`../../getting-started/prerequisites.md`](../../getting-started/prerequisites.md) and [`../../getting-started/introduction.md`](../../getting-started/introduction.md) first if you have not already — they cover account/community access and the project's overall purpose. This document assumes you can already clone the repository:
 
-VS Code works well for both the C/C++ native code and the JavaScript modules.
-
-**Recommended extensions:**
-
-| Extension | Publisher | Purpose |
-|---|---|---|
-| C/C++ | Microsoft | IntelliSense, debugging, code navigation for C/C++ |
-| C/C++ Extension Pack | Microsoft | CMake, themes, and full C/C++ suite |
-| clangd | LLVM | Fast code completion and diagnostics |
-| EditorConfig for VS Code | EditorConfig | Consistent formatting across contributors |
-| GitLens | GitKraken | Enhanced Git history and blame |
-| ESLint | Microsoft | JavaScript linting |
-
-**Workspace settings** (`.vscode/settings.json`):
-
-```json
-{
-  "editor.formatOnSave": false,
-  "editor.tabSize": 4,
-  "editor.insertSpaces": true,
-  "C_Cpp.intelliSenseEngine": "default",
-  "files.associations": {
-    "*.h": "c",
-    "*.c": "c"
-  }
-}
+```bash
+git clone https://github.com/flamingo-stack/meshagent.git
+cd meshagent
 ```
 
-### Visual Studio (Windows)
+## Repository Layout You Will Touch Most
 
-For Windows-native development, Visual Studio 2019 or 2022 provides the full MSVC toolchain along with built-in debugger support for the Windows KVM engine (GDI/DXGI), Windows service host (`meshservice/`), and Windows cryptography (`wincrypto`).
+| Directory | Contents |
+| --- | --- |
+| `meshcore/` | Agent-core native runtime: lifecycle, config, WebSocket control channel, KVM, crypto (`meshcore/agentcore.c`, `meshcore/signcheck.c`, `meshcore/wincrypto.cpp`) |
+| `microscript/` | Duktape engine bindings and JS-facing native modules (`microscript/duktape.c`, `microscript/ILibDuktape_ScriptContainer.c`) |
+| `microstack/` | Event-driven native networking/foundation layer (`microstack/ILibParsers.c`, `microstack/ILibAsyncSocket.c`, `microstack/ILibWebClient.c`, `microstack/ILibWebServer.c`) |
+| `modules/` | Pure-JavaScript modules loaded at runtime by the Microscript engine (`modules/daemon.js`, `modules/amt.js`, `modules/win-registry.js`, etc.) |
+| `meshconsole/` | Executable entry point (`meshconsole/main.c`) |
+| `meshreset/` | Windows service reset/removal utility (`meshreset/main.c`) |
+| `openframe/` | OpenFrame integration glue (machine ID / token extraction) |
+| `lib-jpeg-turbo/`, `meshcore/zlib/`, `openssl/`, `openssl-1.1.1f/` | Vendored third-party libraries used by the KVM/compression/TLS code paths |
+| `samples/webrtc/` | Standalone WebRTC sample clients (C and C#) — see `samples/webrtc/C# Sample/WebRTC Sample.csproj` |
 
-### Xcode (macOS)
-
-For macOS KVM development involving CoreGraphics, TCC permission handling, and LaunchAgent integration, Xcode provides the best debugging experience for system-level APIs.
-
----
+For a deeper tour of how these layers interact at runtime, read [`../architecture/README.md`](../architecture/README.md).
 
 ## Required Development Tools
 
-### C/C++ Development
+Because this is a native, multi-platform C/C++ codebase with an embedded scripting engine, your toolchain depends on which platform you are building for. At minimum you need:
 
-| Tool | Version | Installation |
-|---|---|---|
-| `gcc` or `clang` | 7.0+ | System package manager (see Prerequisites) |
-| `make` | 4.0+ | System package manager |
-| `gdb` or `lldb` | Any | GNU Debugger (`gdb`) for Linux, `lldb` for macOS |
-| `valgrind` | 3.x+ | Memory leak detection (Linux) |
-| `strace` / `dtrace` | Any | System call tracing |
+| Tool | Why you need it |
+| --- | --- |
+| A C compiler (GCC or Clang on Linux/macOS, MSVC on Windows) | Compiles `meshcore/`, `microstack/`, `microscript/`, and vendored C sources |
+| A C++ compiler (same toolchain, C++ mode) | Compiles C++ files such as `meshcore/wincrypto.cpp`, `meshcore/wincrypto-dualmode.cpp`, `meshcore/KVM/Windows/tile.cpp`, `meshservice/firewall.cpp` |
+| `git` | Source control |
+| Platform SDK / headers | Windows: Win32 SDK (`winsock2.h`, `Windows.h`, `Tlhelp32.h`); macOS: Xcode command line tools (CoreGraphics, IOKit, Carbon, ApplicationServices, CoreFoundation frameworks referenced in `meshconsole/main.c`); Linux: X11 development headers for the KVM subsystem (`meshcore/KVM/Linux/linux_kvm.c` uses X11/XTest) |
+| OpenSSL development headers | The build links against OpenSSL; vendored headers live in `openssl/include/openssl` and `openssl-1.1.1f/include/openssl` |
 
-### JavaScript / Node.js Tooling
+> **Note:** No `cliFiles`, shell bootstrap scripts, or Docker Compose files were found in this repository's verified manifest. There is no single "run this script" bootstrap — building MeshAgent means invoking your platform's native compiler/toolchain directly against the sources under `meshcore/`, `microscript/`, and `microstack/`, linking the vendored `meshcore/zlib`, `lib-jpeg-turbo`, and OpenSSL headers as needed for your target platform.
 
-| Tool | Version | Installation |
-|---|---|---|
-| Node.js | 18+ | https://nodejs.org or via `nvm` |
-| npm | 9+ | Included with Node.js |
+### Platform-Specific Notes
 
-Install Node.js via `nvm` (recommended for managing versions):
+- **Windows**: The service entry point lives in `meshservice/ServiceMain.c`; the reset/uninstall helper is `meshreset/main.c`, which uses the Win32 Service Control Manager APIs (`OpenSCManager`, `OpenService`, `ControlService`) and registry APIs directly — build this with an MSVC toolchain that provides `<windows.h>`, `<Tlhelp32.h>`, and `<shlobj.h>`.
+- **macOS**: `meshconsole/main.c` links against `ApplicationServices`, `CoreGraphics`, and `CoreFoundation` frameworks when built with the `_LINKVM` KVM flag, and uses Mach-O section APIs (`mach-o/getsect.h`, `mach-o/ldsyms.h`) to read an embedded `Info.plist`. macOS-specific platform code also lives under `meshcore/MacOS/` (bundle detection, TCC permission checks, plist utilities).
+- **Linux**: The KVM capture/input path under `meshcore/KVM/Linux/` (`linux_kvm.c`, `linux_tile.c`, `linux_events.c`, `linux_compression.c`) requires X11 and XTest headers to build.
+- **Embedded Duktape runtime**: `microscript/duk_config.h` is a generated configuration header (genconfig.py, targeting Duktape v2.6.0) that auto-detects your OS/compiler/architecture via preprocessor macros — you generally do not need to regenerate it by hand for a standard desktop build.
 
-```bash
-# Install nvm
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
+## IDE Recommendations and Setup
 
-# Reload shell, then install Node.js 18
-nvm install 18
-nvm use 18
+Any editor capable of C/C++ IntelliSense and a compile-commands database works well here. Recommended options:
 
-# Verify
-node --version
-npm --version
-```
+### Visual Studio Code (Cross-Platform)
 
-### OpenSSL Development Headers
+VS Code is a good default for this repository because it handles the mixed C/C++/JavaScript nature of the codebase (native agent core plus the `modules/*.js` Microscript modules) in one editor.
 
-The MeshAgent bundles OpenSSL 1.1.1f headers in `openssl-1.1.1f/`, but system OpenSSL headers are also referenced. Install development headers:
+Recommended extensions:
 
-```bash
-# Ubuntu/Debian
-sudo apt-get install libssl-dev
+| Extension | Purpose |
+| --- | --- |
+| C/C++ (Microsoft) | IntelliSense, debugging, and code browsing for `meshcore/`, `microstack/`, `microscript/` |
+| C/C++ Extension Pack | Bundles the C/C++ tools plus CMake Tools if you introduce a build-system wrapper locally |
+| ESLint or plain JavaScript language support | Editing the `modules/*.js` Microscript JS modules (these run inside the embedded Duktape engine, not Node.js, so do not expect Node built-ins to resolve) |
+| GitLens | Blame/history context when navigating long-lived files like `microstack/ILibParsers.c` |
+| hexdump / Hex Editor | Occasionally useful when inspecting binary wire formats defined by `#pragma pack(push,1)` structs |
 
-# macOS (via Homebrew)
-brew install openssl
+Because there is no `compile_commands.json` generator checked into the repository, IntelliSense accuracy will depend on manually configuring include paths (`meshcore/`, `microstack/`, `microscript/`, `openssl/include`, `lib-jpeg-turbo/includes`) in your workspace's C/C++ configuration.
 
-# Red Hat / Fedora
-sudo dnf install openssl-devel
-```
+### Visual Studio (Windows)
 
----
+For Windows-specific work — the service host (`meshservice/`), the reset tool (`meshreset/`), the Windows KVM path (`meshcore/KVM/Windows/`), and `meshcore/wincrypto.cpp` — full Visual Studio gives you the Win32/MSVC debugger and resource editor (several directories ship a `resource.h`, e.g. `meshconsole/resource.h`, `meshreset/resource.h`, `meshservice/resource.h`). The included C# WebRTC sample project, `samples/webrtc/C# Sample/WebRTC Sample.csproj`, targets `.NET Framework 4.5` (`TargetFrameworkVersion` `v4.5`) and Windows Forms, and opens directly in Visual Studio.
 
-## Environment Variables
+### Xcode (macOS)
 
-The following environment variables influence the build and runtime behavior of MeshAgent.
+For macOS platform code (`meshcore/MacOS/`, the `_LINKVM` KVM path, and the Installation Assistant / TCC permission windows referenced from `meshconsole/main.c`), Xcode's framework-aware indexing understands `CoreGraphics`, `ApplicationServices`, `CoreFoundation`, and `IOKit` headers directly, which plain text editors do not.
 
-### Build-time Variables
+### Editor Extensions and Plugins Checklist
 
-| Variable | Description | Example |
-|---|---|---|
-| `CC` | C compiler override | `CC=clang make` |
-| `CXX` | C++ compiler override | `CXX=clang++ make` |
-| `CFLAGS` | Additional C compiler flags | `CFLAGS="-g -O0"` for debug builds |
-| `LDFLAGS` | Additional linker flags | `LDFLAGS="-L/usr/local/lib"` |
-| `OPENSSL_DIR` | Override OpenSSL installation path | `/usr/local/opt/openssl` |
+Regardless of which editor you choose, confirm it can:
 
-Build with debug symbols and no optimization:
+- Resolve C/C++ includes rooted at the repository root (`meshcore/`, `microstack/`, `microscript/`, `lib-jpeg-turbo/includes`, `openssl/include`, `openssl-1.1.1f/include`) so navigation and autocomplete work across subsystems.
+- Syntax-highlight and lint plain JavaScript for the `modules/*.js` tree — these are Microscript/Duktape modules, not Node.js or browser scripts, so disable Node/browser-specific globals warnings if your linter assumes a different runtime.
+- Highlight preprocessor branches (`#ifdef WIN32`, `#ifdef __APPLE__`, `#if defined(_POSIX)`) clearly, since nearly every cross-platform file in `meshcore/` and `microstack/` is guarded this way — see the platform dispatch at the top of `meshconsole/main.c` for a representative example.
+- Respect `.editorconfig`/existing indentation in C files rather than reformatting whole files on save, since this is a long-lived codebase with consistent historical style.
 
-```bash
-CFLAGS="-g -O0" make
-```
-
-### Runtime Variables
-
-| Variable | Description |
-|---|---|
-| `MESH_AGENT_PORT` | Override default agent port (default: `16990`) |
-| `MESH_DEBUG` | Enable additional runtime debug output when set |
-
-### OpenFrame Integration
-
-| Variable | Description |
-|---|---|
-| `OPENFRAME_TOKEN_PATH` | Path to the AES-256 encrypted token file (default: `/etc/openframe/token.txt`) |
-| `OPENFRAME_SECRET` | 32-byte AES-256 key for token decryption |
-
-> **Security Note:** Never commit `OPENFRAME_SECRET` or any decryption keys to source control. Use your environment's secrets manager.
-
----
-
-## Editor Configuration for C Code Style
-
-MeshAgent follows a consistent C code style. Create or reference a `.editorconfig` at the project root:
+## Required Development Tools Summary
 
 ```text
-root = true
+Core toolchain (pick based on target OS):
+  - GCC or Clang (Linux/macOS)
+  - MSVC (Windows, via Visual Studio or Build Tools)
 
-[*.{c,h}]
-indent_style = space
-indent_size = 4
-end_of_line = lf
-charset = utf-8
-trim_trailing_whitespace = true
-insert_final_newline = true
-
-[*.js]
-indent_style = space
-indent_size = 4
-end_of_line = lf
-charset = utf-8
-trim_trailing_whitespace = true
-insert_final_newline = true
-
-[Makefile]
-indent_style = tab
+Supporting tools:
+  - git
+  - OpenSSL development headers (see openssl/include/openssl, openssl-1.1.1f/include/openssl)
+  - X11 + XTest development headers (Linux KVM builds only)
+  - Xcode command line tools / frameworks (macOS KVM + install-UI builds only)
+  - Windows SDK (Win32 service, registry, and KVM builds only)
 ```
 
----
+## Environment Variables for Development
 
-## Setting Up the Debugger
+MeshAgent's native code reads a small number of environment variables and preprocessor-level platform defines rather than a `.env` file (there is no `.env.example` or npm-style config in this repository). The ones visible in the source are:
 
-### GDB (Linux)
+| Variable | Where it is read | Effect |
+| --- | --- | --- |
+| `LAUNCHED_FROM_FINDER` | `meshconsole/main.c` | On macOS, when set (and no install/uninstall flag is present on the command line), the agent checks this to decide whether it was double-clicked from Finder, and branches into the Installation Assistant UI, the TCC permissions UI, or a silent exit depending on which modifier key is held |
 
-Build with debug symbols:
+Beyond that single documented runtime variable, platform behavior in this codebase is controlled primarily through **compiler preprocessor defines**, not shell environment variables. These are effectively your "build-time configuration" and should be treated the same way you would treat environment variables when setting up a local toolchain:
 
-```bash
-CFLAGS="-g -O0" make
-```
+| Define | Set by / meaning |
+| --- | --- |
+| `WIN32` | Enables the Windows code paths (winsock headers, Win32 service APIs); per rule `MESHAGEN-006` / `MESHAGEN-007-2`, any file including `<winsock2.h>`, `<ws2tcpip.h>`, `<Windows.h>`, `<WinBase.h>`, or `<iphlpapi.h>` must guard that include with `#ifdef WIN32` |
+| `__APPLE__` | Enables macOS-specific code in `meshconsole/main.c` and `meshcore/MacOS/` |
+| `_POSIX` | Enables POSIX signal handling and crash-handler installation paths (see the `BreakSink` handler in `meshconsole/main.c`) |
+| `_LINKVM` | Enables the macOS KVM remote-control subsystem (CoreGraphics capture, XTest-equivalent input injection) |
+| `_OPENBSD` | Enables an OpenBSD-specific executable path resolution (`realpath`) in `meshconsole/main.c` |
+| `MEMORY_CHECK` | Enables CRT debug heap checks (`_CrtSetDbgFlag`, `_CrtDumpMemoryLeaks`) on Windows debug builds, as seen in `meshreset/main.c` |
+| `_DEBUG` | Standard MSVC debug-build define; toggles `_CrtSetDbgFlag`/`DEBUG_NEW` blocks |
 
-Launch under GDB:
+> Set these as compiler flags (`-DWIN32`, `-D_POSIX`, etc.) in your build invocation or IDE project settings rather than as shell environment variables — the codebase does not read them via `getenv()` except for `LAUNCHED_FROM_FINDER`.
 
-```bash
-gdb ./meshagent
-(gdb) run
-(gdb) bt       # backtrace on crash
-(gdb) info locals
-```
+### Runtime CLI Flags (Not Environment Variables, But Related)
 
-Attach to a running agent process:
+`meshconsole/main.c` also accepts a set of command-line flags useful while developing/debugging locally, including `-export`, `-import`, `-exec <script>`, `-b64exec <base64>`, `-nodeid`, `-nodeid-base64`, `-name`, `-agentHash`, `-agentFullHash`, `-daemon`, and `-licenses`. These are handled directly in `wmain`/`main` in `meshconsole/main.c` and are the fastest way to exercise the embedded Microscript runtime without a full agent-server round trip (for example, `-exec` runs an arbitrary inline script, and `-nodeid` prints the agent's node ID via the `_agentNodeId` module).
 
-```bash
-gdb -p $(pidof meshagent)
-```
+## Naming and Style Conventions to Configure in Your Editor
 
-### LLDB (macOS)
+The active code-review rules for this repository encode several strict naming boundaries between subsystems. Configuring your editor's snippets/templates to match these up front will save review cycles:
 
-```bash
-lldb ./meshagent
-(lldb) run
-(lldb) bt      # backtrace
-(lldb) frame variable
-```
+- Everything under `microstack/` must use the `ILib` prefix (`ILibParsers`, `ILibChain`, `ILibTransport_Send`) — this is the async networking stack's namespace.
+- Everything under `microscript/` that binds native code to Duktape/JavaScript must use the `ILibDuktape_` prefix, and internal Duktape heap property keys must start with the `\xFF_` sentinel byte sequence to stay hidden from JS-visible enumeration.
+- Public types/functions/macros in `meshcore/` must use `MeshAgent_`, `MeshAgentHost`, or `MeshCommand_` prefixes.
+- `#pragma pack(push,1)` must always be paired with a matching `#pragma pack(pop)` in the same file.
+- Windows-only headers (`winsock2.h`, `ws2tcpip.h`, `Windows.h`, `WinBase.h`, `iphlpapi.h`) must be wrapped in `#ifdef WIN32` guards so POSIX builds keep compiling.
+- C enums follow `typedef enum TagName { ... } TagName;`, with the tag matching the typedef name.
+- New first-party `.c`/`.h`/`.js` files under `meshcore/`, `microstack/`, `microscript/`, `modules/`, `samples/`, and `meshreset/` must carry the Apache License 2.0 header with the Intel Corporation copyright line; vendored third-party trees (`openssl/`, `openssl-1.1.1f/`, `lib-jpeg-turbo/`) are exempt.
+- C++ files touching the `openframe/` integration follow the osquery conventions: an SPDX `(Apache-2.0 OR GPL-2.0-only)` header, an `osquery` namespace wrapper, and `osquery::Status` return values instead of thrown exceptions.
 
-### JavaScript Debugger (Duktape)
+Many editors can enforce the header-comment and brace-style parts of this automatically via a file template or snippet; the naming-prefix rules are best caught by habit and by code review, since they are semantic rather than purely syntactic.
 
-The embedded Duktape engine supports remote debugging via a TCP socket. Enable it by setting `jsDebugPort` in the agent's data store:
+## Next: Local Development Workflow
 
-```text
-jsDebugPort=9090
-```
-
-Connect with a Duktape-compatible debugger client on `localhost:9090`. The VS Code **Duktape Debugger** extension (`HaroldBrenes.duk-debug`) can attach to this port.
-
----
-
-## Verifying Your Development Setup
-
-```bash
-# Verify C compiler
-gcc --version || clang --version
-
-# Verify make
-make --version
-
-# Verify Node.js
-node --version && npm --version
-
-# Verify OpenSSL headers present
-ls /usr/include/openssl/ssl.h 2>/dev/null || \
-  ls /usr/local/opt/openssl/include/openssl/ssl.h 2>/dev/null && \
-  echo "OpenSSL headers found"
-
-# Verify repository clone is complete
-ls meshcore/agentcore.h microstack/ILibAsyncSocket.h microscript/duktape.h
-```
-
-All commands should complete without errors before beginning development.
-
----
-
-## Community and Support
-
-For environment setup issues, reach out in the **OpenMSP Slack**:
-
-- [https://www.openmsp.ai/](https://www.openmsp.ai/)
-- [Join Slack](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
+Once your toolchain is installed and your editor can navigate `meshcore/`, `microstack/`, and `microscript/`, continue to [`./local-development.md`](./local-development.md) for day-to-day build/run/debug workflow, and to [`../contributing/guidelines.md`](../contributing/guidelines.md) before opening a pull request. Security-sensitive changes (anything touching `meshcore/signcheck.c`, `meshcore/wincrypto.cpp`, or the OpenSSL integration) should also be checked against [`../security/README.md`](../security/README.md).

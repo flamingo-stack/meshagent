@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Chain as Microstack Chain
+    participant Debugger as Debugger State
+    participant Client as Debugger Client
+    participant Duktape as Application Duktape
+    Chain->>Debugger: PreSelect adds listener
+    Client->>Chain: TCP connection arrives
+    Chain->>Debugger: PostSelect accepts client
+    Debugger->>Duktape: duk_debugger_attach
+    Client->>Debugger: Debugger protocol bytes
+    Debugger->>Duktape: Peek, read, and write callbacks
+    Duktape-->>Client: Debugger responses
+    Client-->>Debugger: Disconnects
+    Debugger->>Debugger: Close client and stop memory reporting
+    Debugger->>Chain: Register next accept cycle

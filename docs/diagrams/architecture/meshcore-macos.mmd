@@ -1,0 +1,10 @@
+flowchart LR
+    Caller["MeshAgent macOS caller"] --> Install["Installation Assistant"]
+    Caller --> Plist["LaunchDaemon plist utilities"]
+    Caller --> Tcc["TCC permission detection"]
+    Install --> Result["InstallResult"]
+    Plist --> Info["MeshPlistInfo"]
+    Tcc --> Permissions["TCC_AllPermissions"]
+    Plist --> CoreFoundation["CoreFoundation plist parser"]
+    Plist --> Filesystem["Filesystem metadata"]
+    Tcc --> AppleSecurity["macOS privacy APIs"]

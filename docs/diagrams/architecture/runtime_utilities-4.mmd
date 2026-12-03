@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Pipeline as Compression or Decompression Pipeline
+    participant Utility as Runtime Utilities
+    participant Allocator as Target Allocator
+    Pipeline->>Utility: Request work buffer
+    Utility->>Allocator: Allocate target-sized buffer
+    Allocator-->>Utility: Return pointer
+    Utility-->>Pipeline: Return usable buffer
+    Pipeline->>Pipeline: Process input or output
+    Pipeline->>Utility: Release work buffer
+    Utility->>Allocator: Free original allocation
+    Allocator-->>Utility: Complete release

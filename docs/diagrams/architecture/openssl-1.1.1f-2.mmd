@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Caller as MeshAgent Caller
+    participant EVP as EVP Layer
+    participant Primitive as AES or RSA Primitive
+    participant Encode as ASN.1 and BIO Services
+    participant Result as Protected Data or Signature
+
+    Caller->>EVP: Submit keys, parameters, and input
+    EVP->>Primitive: Select operation and algorithm
+    Primitive->>Encode: Serialize or read cryptographic objects
+    Encode-->>Primitive: Encoded object or input stream
+    Primitive-->>EVP: Return ciphertext, plaintext, or signature
+    EVP-->>Result: Expose the operation result

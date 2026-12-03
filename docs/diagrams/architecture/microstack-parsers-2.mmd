@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Source as Input Source
+    participant Transport as Transport Layer
+    participant Chain as ILib Chain
+    participant Parser as Parser APIs
+    participant Consumer as Microstack Consumer
+
+    Source->>Transport: Provide bytes or readiness event
+    Transport->>Chain: Notify registered link
+    Chain->>Parser: Parse packet or document data
+    Parser-->>Chain: Return structured result
+    Chain->>Consumer: Invoke component callback
+    Consumer-->>Chain: Release or retain resources

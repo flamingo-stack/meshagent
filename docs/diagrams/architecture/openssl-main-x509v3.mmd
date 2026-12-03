@@ -1,0 +1,8 @@
+flowchart TD
+    Primitives["ASN.1, X.509, CONF, BIO, EVP"] --> Context["X509V3 Context"]
+    Context --> Conversion["Extension Conversion"]
+    Conversion --> Models["X509V3 Data Models"]
+    Models --> Validation["Certificate Validation"]
+    Models --> Printing["Inspection and Printing"]
+    Validation --> Consumers["TLS, Stores, Requests, CRLs"]
+    Printing --> Consumers

@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Native as "Native Caller"
+    participant Helper as "Microscript Helpers"
+    participant Global as "Duktape Globals"
+    participant Chain as "Microstack Chain"
+    participant Callback as "Native Callback"
+
+    Native->>Helper: Schedule timeout or immediate
+    Helper->>Global: Invoke setTimeout or setImmediate
+    Global-->>Helper: Return JavaScript handle
+    Global->>Helper: Invoke sink with pointer arguments
+    Helper->>Helper: Validate context and rebuild arguments
+    Helper->>Callback: Execute native callback
+    Helper->>Chain: Release managed dispatch state

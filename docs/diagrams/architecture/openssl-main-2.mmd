@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant App as MeshAgent Consumer
+    participant Ctx as SSL Context
+    participant Conn as SSL Connection
+    participant Cert as X509 Verification
+    participant Crypto as Cryptographic Interfaces
+
+    App->>Ctx: Configure policy and credentials
+    App->>Conn: Create connection from context
+    Conn->>Cert: Validate peer certificate
+    Cert->>Crypto: Use keys and verification algorithms
+    Crypto-->>Cert: Return verification result
+    Cert-->>Conn: Accept or reject peer
+    Conn-->>App: Complete handshake and exchange data

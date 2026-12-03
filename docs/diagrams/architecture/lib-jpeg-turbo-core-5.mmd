@@ -1,0 +1,5 @@
+flowchart LR
+    FileFormat["BMP, GIF, PPM, RLE, or Targa Adapter"] --> Source["cjpeg_source_struct"]
+    Source --> Compress["JPEG Compression Pipeline"]
+    Decompress["JPEG Decompression Pipeline"] --> Dest["djpeg_dest_struct"]
+    Dest --> FileFormat

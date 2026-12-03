@@ -1,0 +1,13 @@
+flowchart TD
+    Source["Child Process Output"] --> ReadOp["OS Read Operation"]
+    ReadOp --> Buffer["Pipe Receive Buffer"]
+    Buffer --> Handler["Read Handler"]
+    Handler --> Decision{{"Bytes Consumed?"}}
+    Decision -->|"Zero"| Retain["Retain And Compact Unconsumed Data"]
+    Decision -->|"Some"| Advance["Advance Read Offset"]
+    Decision -->|"All"| Drain["Reset Buffer Counters"]
+    Retain --> ReadOp
+    Advance --> Handler
+    Drain --> ReadOp
+    ReadOp --> Broken["EOF Or Non-Retryable Error"]
+    Broken --> BrokenHandler["Broken Pipe Handler"]

@@ -1,0 +1,12 @@
+flowchart TD
+    Start["MeshAgent_Start"] --> Detect["Detect executable and platform"]
+    Detect --> Mode{{"Script or agent mode?"}}
+    Mode -->|"Script"| Script["MeshAgent_ScriptMode"]
+    Mode -->|"Agent"| Create["Create database and JavaScript context"]
+    Create --> Settings["Import settings and command-line values"]
+    Settings --> Certs["Load or generate certificates"]
+    Certs --> Core["Initialize MeshCore context"]
+    Core --> Connect["MeshAgent_Connect"]
+    Connect --> Chain["Start MicroStack chain"]
+    Script --> Chain
+    Chain --> Stop["Destroy contexts and release resources"]

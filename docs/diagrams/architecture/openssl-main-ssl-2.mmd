@@ -1,0 +1,9 @@
+flowchart TD
+    Open["OSSL_STORE_open URI"] --> Loader["Fetch URI Scheme Loader"]
+    Loader --> Load["OSSL_STORE_load"]
+    Load --> Kind{{"Object Available?"}}
+    Kind -->|"Certificate or Key"| Extract["Extract Typed OSSL_STORE_INFO Data"]
+    Kind -->|"End of Input"| Close["OSSL_STORE_close"]
+    Kind -->|"Error"| StoreError["Inspect OSSL_STORE_error"]
+    Extract --> Configure["Configure SSL_CTX Credentials"]
+    Configure --> Close

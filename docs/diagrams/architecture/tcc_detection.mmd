@@ -1,0 +1,8 @@
+flowchart TD
+    Start["Check all permissions"] --> Fda["Check Full Disk Access"]
+    Start --> Accessibility["Check Accessibility"]
+    Start --> Recording["Check Screen Recording"]
+    Fda --> Aggregate["Build TCC_AllPermissions"]
+    Accessibility --> Aggregate
+    Recording --> Aggregate
+    Aggregate --> Caller["Return status snapshot"]

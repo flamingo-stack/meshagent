@@ -1,0 +1,6 @@
+flowchart TD
+    DeflateC["deflate.c: stream orchestration and match selection"] --> DeflateH["deflate.h: internal state and tree types"]
+    TreesC["trees.c: Huffman trees and block emission"] --> DeflateH
+    DeflateC --> TreesC
+    Input["Input byte stream"] --> DeflateC
+    DeflateC --> Output["Stored or Huffman-coded DEFLATE output"]

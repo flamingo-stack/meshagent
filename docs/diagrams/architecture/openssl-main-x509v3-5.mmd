@@ -1,0 +1,9 @@
+flowchart LR
+    ConfigValue["Configuration Values"] --> V2I["v2i or s2i"]
+    V2I --> Typed["Typed Extension Structure"]
+    Typed --> I2D["X509V3_EXT_i2d"]
+    I2D --> Encoded["X509_EXTENSION"]
+    Encoded --> D2I["X509V3_EXT_d2i or X509V3_get_d2i"]
+    D2I --> Typed
+    Typed --> I2V["i2v or i2s"]
+    I2V --> Output["Configuration or BIO Output"]

@@ -1,0 +1,12 @@
+classDiagram
+    class sockaddr {
+        Generic socket address representation
+    }
+    class sockaddr_in {
+        IPv4 socket address representation
+    }
+    class sockaddr_in6 {
+        IPv6 socket address representation
+    }
+    sockaddr <|-- sockaddr_in
+    sockaddr <|-- sockaddr_in6

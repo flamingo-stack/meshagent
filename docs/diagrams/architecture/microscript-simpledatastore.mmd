@@ -1,0 +1,9 @@
+flowchart TD
+    Script["Duktape script"] --> Module["SimpleDataStore module"]
+    Module --> Adapter["ILibDuktape SimpleDataStore adapter"]
+    Adapter --> Context["Duktape context and heap stash"]
+    Adapter --> Native["ILibSimpleDataStore API"]
+    Native --> Root["ILibSimpleDataStore Root"]
+    Root --> File["Datastore file"]
+    Root --> KeyTable["Key table"]
+    Root --> Cache["Value cache"]

@@ -1,0 +1,6 @@
+flowchart TD
+    VersionInput["Verified File Version"] --> UpgradeMode{{"Upgrade Requested?"}}
+    UpgradeMode -->|"Yes"| Minimum["Version Greater Than or Equal To Current"]
+    UpgradeMode -->|"No"| Exact["Version Equal To Current"]
+    Minimum --> Decision["Return Verification Result"]
+    Exact --> Decision

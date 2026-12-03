@@ -1,3 +1,4 @@
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="https://shdrojejslhgnojzkzak.supabase.co/storage/v1/object/public/public/doc-orchestrator/logos/1771371901777-lc3cse-logo-openframe-full-dark-bg.png">
@@ -12,211 +13,127 @@
 
 # MeshAgent
 
-**MeshAgent** is a cross-platform, high-performance remote management agent written in native C/C++. It powers the [Flamingo](https://flamingo.run) / [OpenFrame](https://openframe.ai) platform and MeshCentral-compatible infrastructures, providing secure remote access, device monitoring, and IT automation at scale.
+MeshAgent is a cross-platform native endpoint agent written primarily in C, with embedded Duktape-based "Microscript" (JavaScript) support. It runs as a service or standalone executable on Windows, Linux, macOS, and other POSIX systems and turns a managed device into a remotely scriptable, remotely controllable endpoint for the Flamingo / OpenFrame platform.
 
-MeshAgent runs on managed endpoints — servers, workstations, and embedded devices — and maintains a persistent, encrypted control channel back to a management server. It combines an event-driven async networking stack, a full WebRTC implementation, cross-platform remote desktop engines, and an embedded JavaScript automation runtime into a single production-grade agent binary.
+At its core, MeshAgent opens an authenticated WebSocket control channel to a Mesh server or an OpenFrame control plane, keeps that channel alive through retries, proxy handling, and DNS/network-change detection, and receives, verifies, persists, and executes server-delivered MeshCore JavaScript through its embedded Duktape runtime. That JavaScript is given access to native functionality through Microscript modules covering the filesystem, networking (TCP, UDP, HTTP, WebRTC), process management, cryptography, compression, and structured storage. The agent also performs platform-specific system and network inspection, self-update, and executable-signature verification, and it can optionally provide remote keyboard, video, and mouse (KVM) sessions on Windows, Linux, and macOS.
 
----
+This repository is the native agent itself — not a SaaS dashboard or orchestration backend. It is designed to be deployed on managed endpoints and controlled from a Mesh/OpenFrame server. According to the repository graph, MeshAgent does not currently publish an artifact pinned by another repository and no repository is recorded as a consumer; graph coverage is partial, so this does not rule out integration points the current snapshot does not see.
 
 ## Features
 
-- **Secure TLS Control Channel** — WebSocket connection to the management server with certificate-based mutual authentication on port `16990`
-- **Cross-Platform Remote Desktop (KVM)** — Screen capture and input injection on Windows (GDI/DXGI), Linux (X11/XShm), and macOS (CoreGraphics)
-- **Embedded JavaScript Engine** — Duktape-based scripting runtime with Node.js-like APIs (streams, EventEmitter, fs, net, WebRTC bindings) for remote automation
-- **WebRTC Data Channels** — Full ICE, DTLS, and SCTP stack for peer-to-peer browser-to-agent streaming
-- **High-Performance JPEG Streaming** — Tile-based differential screen encoding via TurboJPEG with CRC change detection
-- **Self-Update Engine** — Secure in-place binary updates with SHA-384 hash and digital signature verification
-- **OpenSSL Cryptography** — Full TLS/DTLS stack, X.509 certificates, RSA/EC key management (pinned OpenSSL 1.1.1f + 3.x interface)
-- **Modular Async Networking** — Non-blocking TCP/UDP, HTTP client/server, WebSocket — all built on the `ILibChain` reactor pattern
-- **OpenFrame Integration** — AES-256 encrypted token extraction for Flamingo/OpenFrame platform integration
-- **JavaScript Security Sandbox** — Per-engine security flags controlling file system, network, process, and MeshAgent API access
+- **Authenticated control channel** — certificate- and nonce-based mutual authentication over WebSocket, with binary and JSON command protocols, implemented in [`meshcore/agentcore.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshcore/agentcore.c).
+- **Scriptable runtime** — an embedded Duktape JavaScript engine lets the server push and update agent behavior (MeshCore) without rebuilding the native binary.
+- **Native module surface** — dozens of Microscript modules expose filesystem, child-process, networking, event-emitter, stream, SHA-256, generic marshaling, and more to JavaScript.
+- **Cross-platform remote desktop (KVM)** — platform-specific capture, tiling, and JPEG compression pipelines for Linux, macOS, and Windows.
+- **Security and signing** — executable signature and integrity verification (`meshcore/signcheck.c`), Windows certificate/key operations (`meshcore/wincrypto.cpp`), and OpenFrame TLS trust checking (`meshcore/openframe_tls_check.c`).
+- **Self-update** — signed agent executable transfer and update coordination handled natively in the Meshcore Agentcore runtime.
+- **Networking foundation** — the Microstack layer supplies asynchronous sockets, an HTTP/WebSocket client and server, process pipes, WebRTC data channels, and remote logging.
+- **Embedded codecs and crypto** — bundled lib-jpeg-turbo, zlib, and OpenSSL headers provide image compression, stream compression, and TLS/cryptographic primitives without relying on system package availability.
+- **Lightweight executable entry point** — [`meshconsole/main.c`](https://github.com/flamingo-stack/meshagent/blob/main/meshconsole/main.c) is a thin platform-dispatch layer that converts CLI arguments and platform context into agent host startup, keeping business logic in the reusable Meshcore Agentcore runtime.
 
----
-
-## Architecture
-
-MeshAgent is a layered, event-driven runtime. The core orchestrator (`meshcore`) drives all subsystems through a single-threaded, non-blocking reactor chain.
+## Architecture Overview
 
 ```mermaid
 flowchart TD
-    Server["Management Server"] --> TLS["TLS WebSocket Control Channel"]
-    TLS --> AgentCore["Meshcore Agent"]
+    Process["Meshconsole Executable"] --> Host["MeshAgent Host"]
+    Host --> Config["Configuration and SimpleDataStore"]
+    Host --> Runtime["Duktape Microscript Runtime"]
+    Host --> Control["Authenticated WebSocket Control Channel"]
+    Host --> Platform["Platform Adapters"]
+    Host --> Kvm["Optional KVM Subsystem"]
 
-    subgraph Runtime["MeshAgent Runtime"]
-        AgentCore --> Microstack["Microstack Core"]
-        AgentCore --> ScriptEngine["Microscript (Duktape)"]
-        AgentCore --> KVM["Platform KVM Engine"]
-        AgentCore --> DataStore["SimpleDataStore"]
-        AgentCore --> Update["Self-Update Engine"]
-    end
+    Control --> Server["Mesh Server or OpenFrame Control Plane"]
+    Commands["JSON and Binary Commands"] --> Runtime
+    Control --> Commands
+    Runtime --> Modules["Native Microscript Modules"]
 
-    Microstack --> WebRTC["WebRTC (ICE / DTLS / SCTP)"]
-    Microstack --> HTTP["HTTP / WebSocket"]
-    Microstack --> AsyncSockets["Async TCP / UDP"]
+    Modules --> Network["TCP, TLS, UDP, HTTP, and WebRTC"]
+    Modules --> Files["Filesystem and Process APIs"]
+    Modules --> Crypto["Hashing, Certificates, and Signing"]
+    Modules --> Streams["Readable, Writable, and Duplex Streams"]
 
-    KVM --> JPEG["Jpeg Turbo Core"]
-    KVM --> OS["OS Graphics & Input APIs"]
+    Platform --> SystemInfo["System and Network Information"]
+    Platform --> Install["Installation and Permissions"]
+    Platform --> Security["Signature and Certificate Checks"]
 
-    AgentCore --> OpenSSL["OpenSSL Core"]
-    WebRTC --> OpenSSL
+    Kvm --> Capture["Display Capture and Tile Detection"]
+    Capture --> Jpeg["JPEG Compression"]
+    Kvm --> Input["Keyboard and Mouse Input"]
+    Kvm --> Control
 ```
 
-### Module Dependency Graph
-
-```mermaid
-flowchart TD
-    MeshcoreAgent["Meshcore Agent"]
-    Microstack["Microstack Core"]
-    Microscript["Microscript (Duktape)"]
-    KVM["Platform KVM"]
-    JPEG["Jpeg Turbo Core"]
-    OpenSSL["OpenSSL"]
-    OpenFrame["OpenFrame Module"]
-
-    MeshcoreAgent --> Microstack
-    MeshcoreAgent --> Microscript
-    MeshcoreAgent --> KVM
-    MeshcoreAgent --> OpenSSL
-    MeshcoreAgent --> OpenFrame
-
-    KVM --> JPEG
-    Microstack --> OpenSSL
-    Microscript --> OpenSSL
-```
-
----
-
-## Core Modules
-
-| Module | Language | Role |
-|---|---|---|
-| `meshcore/` | C | Agent orchestrator — lifecycle, auth, control channel, self-update |
-| `microstack/` | C | Async networking reactor (TCP, HTTP, WebSocket, WebRTC ICE/DTLS/SCTP) |
-| `microscript/` | C | Embedded Duktape JavaScript runtime with Node.js-like APIs |
-| `meshcore/KVM/` | C | Platform-specific remote desktop engines (Windows / Linux / macOS) |
-| `lib-jpeg-turbo/` | C | High-speed JPEG tile compression via TurboJPEG |
-| `openssl-1.1.1f/` | C | Pinned OpenSSL 1.1.1f cryptographic library |
-| `openssl/` | C | OpenSSL 3.x header interface (provider architecture) |
-| `modules/` | JavaScript | Agent-side automation, installers, and utilities |
-| `openframe/` | C | OpenFrame/Flamingo platform AES-256 token integration |
-| `samples/webrtc/` | C / C# | WebRTC reference implementations |
-
----
+The entry point (`meshconsole/main.c`) starts the MeshAgent host, which owns configuration, the Duktape runtime, the authenticated control channel, platform adapters, and the optional KVM subsystem. The control channel exchanges commands with a Mesh server or OpenFrame control plane, which can deliver new MeshCore JavaScript that runs against the native module surface. See the [Ecosystem Reference](./docs/reference/architecture/ecosystem.md) for the generated dependency graph behind this diagram.
 
 ## Technology Stack
 
-| Layer | Technology |
-|---|---|
-| Agent core | C — event-driven reactor, control channel, cert auth, self-update |
-| Networking | C (Microstack) — async TCP/UDP, HTTP, WebSocket, WebRTC |
-| Scripting | C + JavaScript (Duktape) — sandboxed automation engine |
-| Cryptography | C (OpenSSL 1.1.1f / 3.x) — TLS, X.509, RSA/EC, HMAC, AES |
-| KVM engines | C — OS-specific screen capture and input injection |
-| Agent modules | JavaScript — cross-platform automation and installers |
-| Build tooling | Node.js + npm — AI-assisted documentation and analysis |
-
----
+- **C** — the primary implementation language for the agent core, Microstack networking layer, and platform integrations.
+- **Duktape (JavaScript / "Microscript")** — embedded engine (vendored as `microscript/duktape.c`) that executes server-delivered MeshCore scripts and native-backed JavaScript modules under `modules/`.
+- **C++** — used for Windows-specific certificate and cryptographic operations (`meshcore/wincrypto.cpp`, `meshcore/wincrypto-dualmode.cpp`).
+- **Embedded third-party libraries** — lib-jpeg-turbo (JPEG compression for KVM), zlib (streaming compression), and OpenSSL headers (TLS and cryptographic primitives), all vendored under the repository rather than taken as system dependencies.
+- **WebRTC** — native data-channel and ICE/STUN/TURN/DTLS/SCTP support via the Microstack WebRTC layer, with C and C# sample clients under `samples/webrtc/`.
+- **Platform SDKs** — Windows Win32/COM APIs, X11/XTest/XKB on Linux, and CoreGraphics/IOKit/Carbon/Security on macOS for KVM, installation, and permission handling.
 
 ## Quick Start
 
-### Prerequisites
+MeshAgent is built with platform makefiles and Visual Studio projects rather than a package-manager manifest; there is no `package.json` or `pom.xml` at the repository root. The build is driven by the root [`makefile`](https://github.com/flamingo-stack/meshagent/blob/main/makefile), selected by an `ARCHID` value for your target operating system and CPU architecture.
 
-Ensure you have a C/C++ compiler and `make` installed for your platform. See the full [Prerequisites](./docs/getting-started/prerequisites.md) guide for platform-specific dependencies.
-
-### Clone and Build
+Clone the repository:
 
 ```bash
-# 1. Clone the repository
 git clone https://github.com/flamingo-stack/meshagent.git
 cd meshagent
-
-# 2. Install JavaScript tooling dependencies (optional, for development)
-npm install
-
-# 3. Build the native agent
-make
 ```
 
-### Configure and Run
-
-Create a `meshagent.msh` configuration file alongside the binary:
-
-```text
-MeshServer=wss://your-server.example.com/agent.ashx
-MeshID=your-mesh-id-here
-MeshType=2
-```
-
-> Obtain the `MeshServer` URL and `MeshID` from your MeshCentral or OpenFrame management server. Refer to your environment configuration for the correct values.
+Verify the core toolchain is available:
 
 ```bash
-# Run the agent
-./meshagent
+gcc --version
+make --version
 ```
 
-On first run, the agent auto-generates an RSA/EC key pair and certificate stored in `meshagent.db`, connects to the management server via TLS WebSocket, and performs mutual authentication.
-
-### Install as a Service
+A minimal Linux x86-64 smoke-test build (no KVM):
 
 ```bash
-./meshagent --install
+make linux ARCHID=20
 ```
 
-This registers MeshAgent with the appropriate init system (systemd on Linux, LaunchAgent on macOS, Windows Service on Windows).
+A standard Linux x86-64 build with KVM enabled:
 
-For a full walkthrough, see the [Quick Start guide](./docs/getting-started/quick-start.md).
+```bash
+make linux ARCHID=6
+```
 
----
+A macOS build (choose the architecture matching your machine):
 
-## Platform Support
+```bash
+make macos ARCHID=16   # Intel
+make macos ARCHID=29   # Apple Silicon
+```
 
-| Platform | Screen Capture | Input Injection | Service Mode |
-|---|---|---|---|
-| **Linux** | X11/XShm | XTest / XKB | systemd / init.d |
-| **macOS** | CoreGraphics | Accessibility API | LaunchAgent / LaunchDaemon |
-| **Windows** | GDI / DXGI | Win32 input | Windows Service (SCM) |
+Windows builds use Visual Studio project files rather than a command-line `make` target. FreeBSD and OpenBSD use `gmake` instead of `make`. See [Prerequisites](./docs/getting-started/prerequisites.md) for the full list of required tools (libjpeg-turbo, X11 development headers, OpenSSL headers, Node.js for module-embedding scripts) and platform-specific notes, including KVM's requirement for an X11-based display manager on Linux.
 
----
-
-## Networking Requirements
-
-| Port | Protocol | Direction | Purpose |
-|---|---|---|---|
-| `16990` | TCP (TLS WebSocket) | Outbound | Agent → management server |
-| `16991` | UDP | Outbound | STUN for WebRTC NAT traversal |
-| Ephemeral | UDP (DTLS) | Both | WebRTC peer-to-peer data channel |
-
----
+For a conceptual tour of the codebase before you start building, read the [Introduction](./docs/getting-started/introduction.md).
 
 ## Documentation
 
-📚 See the [Documentation](./docs/README.md) for comprehensive guides covering getting started, development setup, and architecture reference.
+📚 See the [Documentation](./docs/README.md) for comprehensive guides, including the full architecture reference, getting-started tutorials, and development documentation.
 
-- [Introduction](./docs/getting-started/introduction.md) — What MeshAgent is and how it fits the OpenFrame ecosystem
-- [Prerequisites](./docs/getting-started/prerequisites.md) — Build toolchain and system requirements
-- [Quick Start](./docs/getting-started/quick-start.md) — Clone, build, configure, and run
-- [First Steps](./docs/getting-started/first-steps.md) — Verify identity, configure logging, explore modules
-- [Architecture Overview](./docs/development/architecture/README.md) — Design principles and module internals
-
----
+Key entry points:
+- [Introduction](./docs/getting-started/introduction.md) — what MeshAgent is, its repository layout, and its target audience.
+- [Prerequisites](./docs/getting-started/prerequisites.md) — toolchains, system requirements, and build verification commands.
+- [Architecture Reference](./docs/reference/architecture/README.md) — the full module-by-module reference covering Meshconsole, Agentcore, Microscript, Microstack, the KVM subsystems, and embedded OpenSSL, zlib, and lib-jpeg-turbo components.
+- [Ecosystem Reference](./docs/reference/architecture/ecosystem.md) — the generated dependency and consumer graph for this repository.
+- [Development Overview](./docs/development/README.md), [Architecture Overview (Development)](./docs/development/architecture/README.md), [Contributing Guidelines](./docs/development/contributing/guidelines.md), [Security](./docs/development/security/README.md), and [Environment Setup](./docs/development/setup/environment.md).
 
 ## Community
 
-All support, questions, and discussion are managed on the **OpenMSP Slack community** — not GitHub Issues.
+This project does not use GitHub Issues or GitHub Discussions. Community support, questions, and coordination for Flamingo and OpenFrame projects, including MeshAgent, happen on the [OpenMSP Slack community](https://www.openmsp.ai/) ([invite link](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)).
 
-- **Join OpenMSP Slack:** [https://www.openmsp.ai/](https://www.openmsp.ai/)
-- **Direct invite:** [https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA](https://join.slack.com/t/openmsp/shared_invite/zt-36bl7mx0h-3~U2nFH6nqHqoTPXMaHEHA)
+## License
 
----
-
-## Related Projects
-
-- **Flamingo Platform:** [https://flamingo.run](https://flamingo.run) — AI-powered MSP platform
-- **OpenFrame:** [https://openframe.ai](https://openframe.ai) — Unified AI-driven MSP interface
-- **MeshCentral:** Compatible management server for deploying MeshAgent
+This repository is licensed under **The Flamingo AI Unified License v1.0** (Copyright © 2025 Flamingo AI, Inc.), as stated in [`LICENSE.md`](LICENSE.md). That license governs Flamingo AI's own contributions to this repository; the repository also embeds upstream third-party components (for example the MeshCentral-derived agent code under the Apache License, Version 2.0, plus embedded OpenSSL, zlib, and lib-jpeg-turbo sources) which remain under their own original licenses as described in the Appendix of `LICENSE.md`.
 
 ---
-
 <div align="center">
-  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>Flamingo</b></a> team
+  Built with 💛 by the <a href="https://www.flamingo.run/about"><b>flamingo</b></a> team
 </div>

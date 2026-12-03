@@ -1,0 +1,12 @@
+flowchart TD
+    Caller["OpenFrame Control Channel"] --> API["OpenFrameTlsCheck_Verify"]
+    API --> Key["Host and Chain Key"]
+    Key --> Cache["Eight Entry Verdict Cache"]
+    API --> Scheduler["Single Worker Scheduler"]
+    Scheduler --> Job["OpenFrameTlsCheck_Job"]
+    Job --> Platform["Platform Trust Adapter"]
+    Platform --> Windows["Windows Schannel APIs"]
+    Platform --> MacOS["macOS Security Framework"]
+    Platform --> Result["Trusted, Not Trusted, or Error"]
+    Result --> Cache
+    Cache --> API

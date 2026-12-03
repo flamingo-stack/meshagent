@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant App as "Application"
+    participant Server as "Async Server"
+    participant Chain as "MicroStack Chain"
+    participant Socket as "Async Socket Session"
+
+    App->>Server: Create module and register callbacks
+    Server->>Chain: Add server and connection modules
+    Chain->>Server: PreSelect
+    Server->>Chain: Add listener when capacity exists
+    Chain->>Server: PostSelect after listener readiness
+    Server->>Server: Accept connection and configure non-blocking mode
+    Server->>Socket: Assign accepted descriptor
+    Socket-->>App: OnConnect or OnSSL callback
+    Socket-->>App: OnReceive for incoming bytes
+    Socket-->>App: OnSendOK when queued data drains
+    Socket-->>App: OnDisconnect on termination
