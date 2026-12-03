@@ -1,5 +1,0 @@
-flowchart TD
-    Buffer["XML Buffer"] --> ParseXML["ILibParseXML"]
-    ParseXML --> Process["ILibProcessXMLNodeList"]
-    Process --> BuildNS["ILibXML_BuildNamespaceLookupTable"]
-    BuildNS --> Traverse["Tree Traversal via ILibXMLNode"]
