@@ -1,0 +1,8 @@
+flowchart LR
+    App["MeshAgent Components"] --> Protocol["Protocol Modules"]
+    Protocol --> Core["Microstack Parsers Ilibparsers 2"]
+    Core --> Chain["Event Chain"]
+    Core --> Parse["HTTP, XML, And String Parsers"]
+    Core --> Memory["Memory And Collections"]
+    Core --> Network["Socket And Address Helpers"]
+    Core --> Platform["Windows And POSIX Adapters"]

@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant App as Application
+    participant Api as Gzip And Public Api
+    participant Pipe as Compression Pipeline
+    App->>Api: Initialize z_stream and allocation hooks
+    Api->>Pipe: Create deflate state
+    App->>Api: Provide input and output buffers
+    Api->>Pipe: deflate with flush mode
+    Pipe-->>Api: Update cursors, totals, checksum, and status
+    Api-->>App: Consume produced compressed bytes
+    App->>Api: Repeat until input is consumed
+    App->>Api: Request Z_FINISH
+    Api->>Pipe: Complete final block and trailer
+    Pipe-->>App: Return Z_STREAM_END
+    App->>Api: Call deflateEnd

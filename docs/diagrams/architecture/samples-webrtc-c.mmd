@@ -1,0 +1,9 @@
+flowchart LR
+    Browser["Browser"] -->|"HTTP GET or POST"| Server["Simple Rendezvous Server"]
+    Browser -->|"WebSocket signaling"| Server
+    Server -->|"Rendezvous callbacks"| Sample["WebRTC MicroStack Sample"]
+    Sample -->|"Create and negotiate"| Factory["WebRTC Connection Factory"]
+    Factory -->|"ICE, STUN, SCTP"| Peer["WebRTC Peer Connection"]
+    Sample -->|"Data channel callbacks"| Channel["MyDataChannel"]
+    Chain["MicroStack Chain"] --> Server
+    Chain --> Factory

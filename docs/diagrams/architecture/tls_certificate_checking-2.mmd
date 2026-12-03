@@ -1,0 +1,12 @@
+flowchart LR
+    Input["Leaf, Intermediates, Host"] --> Validate["Validate Inputs"]
+    Validate --> Encode["Encode Certificates as DER"]
+    Encode --> Digest["SHA-256 Host and Length-Prefixed Chain"]
+    Digest --> Lookup["Look Up Cache Key"]
+    Lookup -->|"Fresh hit"| Verdict["Return Cached Verdict"]
+    Lookup -->|"Miss"| Worker["Start One Background Worker"]
+    Worker --> Wait["Wait Briefly for Matching Job"]
+    Wait --> Collect["Collect Completed Job"]
+    Collect --> Store["Store Verdict with Expiry"]
+    Store --> Verdict
+    Wait -->|"Still running"| Pending["Return Pending"]

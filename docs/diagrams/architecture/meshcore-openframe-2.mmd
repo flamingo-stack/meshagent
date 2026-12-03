@@ -1,0 +1,11 @@
+flowchart TD
+    Entry["Agent startup"] --> Enable["Enable file logging"]
+    Enable --> Tee["Tee standard streams"]
+    Tee --> Rotate["Rotate at 10 MiB"]
+    Rotate --> Archive["Write compressed archive"]
+    Entry --> Handshake["Control-channel handshake"]
+    Handshake --> Verify["Verify presented certificate"]
+    Verify --> Worker["Background verification worker"]
+    Worker --> Verdict["Trusted, NotTrusted, or Error"]
+    Verdict --> VerdictCache["Cache verdict"]
+    VerdictCache --> Control["Return result to connection path"]

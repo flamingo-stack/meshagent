@@ -1,0 +1,6 @@
+flowchart LR
+    Module["UDP module"] --> Family{"Address family"}
+    Family -->|"IPv4"| V4["ip_mreq and IP multicast options"]
+    Family -->|"IPv6"| V6["ipv6_mreq and IPv6 multicast options"]
+    V4 --> Group["Join, leave, interface, TTL, loopback"]
+    V6 --> Group

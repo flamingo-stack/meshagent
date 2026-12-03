@@ -1,0 +1,7 @@
+flowchart LR
+    Live["Live key table"] --> Temp["Write current records to .tmp"]
+    Temp --> Copy["Copy values in 4096-byte chunks"]
+    Copy --> Verify["Stop on write or read error"]
+    Verify -->|"Success"| Replace["Replace original data file"]
+    Verify -->|"Failure"| Abort["Keep original file"]
+    Replace --> Reopen["Reopen and refresh offsets"]

@@ -1,0 +1,15 @@
+flowchart TD
+    Start["Capture Loop"] --> Refresh["Refresh Display Topology"]
+    Refresh --> Requests["Apply Display and Refresh Requests"]
+    Requests --> Capture["CGDisplayCreateImage"]
+    Capture --> Valid{{"Image Valid?"}}
+    Valid -->|"No"| Retry["Retry or Shut Down"]
+    Valid -->|"Yes"| Pixels["Extract Pixel Buffer"]
+    Pixels --> Tiles["Evaluate Tile CRCs"]
+    Tiles --> Changed{{"Tile Needs Sending?"}}
+    Changed -->|"No"| Next["Next Tile"]
+    Changed -->|"Yes"| Encode["Compress and Send Tile"]
+    Encode --> Next
+    Next --> More{{"More Tiles?"}}
+    More -->|"Yes"| Changed
+    More -->|"No"| Start

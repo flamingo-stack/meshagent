@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Created
+    Created --> Bound: bind succeeds
+    Created --> Closed: close or finalizer
+    Bound --> Bound: send or receive
+    Bound --> Closed: close
+    Bound --> Error: native failure
+    Error --> Closed: cleanup
+    Closed --> [*]

@@ -1,0 +1,11 @@
+flowchart TD
+    Application["Application or MeshAgent Consumer"] --> EVP["OpenSSL EVP and Provider Boundary"]
+    EVP --> AES["AES Key Schedule and Block Cipher API"]
+    EVP --> ASN1["ASN.1 Types and Templates"]
+    ASN1 --> BIO["BIO I/O and Streaming"]
+    ASN1 --> CMS["CMS and S/MIME Structures"]
+    ASN1 --> CRMF["CRMF Certificate Request Structures"]
+    EVP --> Context["Library Context and Parameters"]
+    Context --> Provider["Provider Dispatch and Core Handles"]
+    CMS --> AES
+    CRMF --> CMS

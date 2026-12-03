@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Script as "Duktape Script"
+    participant Adapter as "Duktape Adapter"
+    participant Native as "Native WebRTC"
+    participant Stream as "Duplex Stream"
+
+    Script->>Adapter: "Create connection and data channel"
+    Adapter->>Native: "Store userData and callbacks"
+    Native-->>Adapter: "Data, ack, ready, or close"
+    Adapter-->>Stream: "Dispatch stream event or data"
+    Script->>Adapter: "Object becomes collectible"
+    Adapter->>Native: "Clear userData and close"
+    Native-->>Adapter: "Close callback"
+    Adapter->>Stream: "End readable side"

@@ -1,0 +1,9 @@
+flowchart TD
+    Context["SSL_CTX"] --> Store["X509_STORE Trusted Store"]
+    Store --> Lookup["X509_LOOKUP Methods"]
+    Store --> Params["X509_VERIFY_PARAM"]
+    Connection["SSL Connection"] --> VerifyContext["X509_STORE_CTX"]
+    VerifyContext --> Store
+    VerifyContext --> Chain["Build and Verify Certificate Chain"]
+    Chain --> Result["Verification Result"]
+    Result --> Callback["SSL Verify Callback"]

@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Incoming Write Chunk"] --> Capacity{"Enough Capacity?"}
+    Capacity -->|"Yes"| Copy["Copy at bufferLen"]
+    Capacity -->|"No"| ChunkSize{"Chunk Exceeds Current Capacity?"}
+    ChunkSize -->|"Yes"| GrowChunk["Resize to Capacity Plus Chunk"]
+    ChunkSize -->|"No"| GrowDouble["Resize to Twice Capacity"]
+    GrowChunk --> Copy
+    GrowDouble --> Copy
+    Copy --> Advance["Increase bufferLen"]
+    Advance --> Complete["Return COMPLETE"]

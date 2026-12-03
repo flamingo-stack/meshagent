@@ -1,0 +1,18 @@
+flowchart TD
+    Create["createServer"] --> Options["Normalize listen options"]
+    Options --> Mode{{"TCP or IPC?"}}
+    Mode -->|"TCP"| Resolve["Resolve host and port"]
+    Resolve --> Bind["Create async server socket"]
+    Mode -->|"POSIX IPC"| Unix["Create Unix-domain server"]
+    Mode -->|"Windows IPC"| Pipe["Create overlapped named pipe"]
+    Bind --> Listening["Emit listening"]
+    Unix --> Listening
+    Pipe --> Listening
+    Listening --> Accepted["Accept connection"]
+    Accepted --> Session["Create server session stream"]
+    Session --> Event{{"TLS enabled?"}}
+    Event -->|"No"| Connection["Emit connection"]
+    Event -->|"Yes"| SecureConnection["Emit secureConnection"]
+    Connection --> Data["Read and write stream data"]
+    SecureConnection --> Data
+    Data --> Close["Disconnect and emit close"]

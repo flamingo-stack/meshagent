@@ -1,0 +1,8 @@
+flowchart LR
+    Start["Allocate Context"] --> Reset["Reset Context"]
+    Reset --> Input["Input One Or More Byte Ranges"]
+    Input --> More{{"More Data?"}}
+    More -->|"yes"| Input
+    More -->|"no"| FinalBits["Finalize Optional Partial Bits"]
+    FinalBits --> Result["Write Digest Result"]
+    Result --> Reuse["Discard Or Reset For Reuse"]

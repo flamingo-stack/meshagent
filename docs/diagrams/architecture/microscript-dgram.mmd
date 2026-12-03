@@ -1,0 +1,12 @@
+flowchart LR
+    Script["Microscript Application"] --> Module["Duktape dgram Module"]
+    Module --> Socket["Duktape Socket Object"]
+    Socket --> State["ILibDuktape_DGRAM_DATA"]
+    State --> UDP["ILibAsyncUDPSocket"]
+    UDP --> Chain["MicroStack Chain"]
+    UDP --> Network["IPv4 or IPv6 UDP Network"]
+    UDP --> Receive["Native Receive Callback"]
+    Receive --> Emitter["Duktape EventEmitter"]
+    Emitter --> Script
+    UDP --> Sent["Send Completion Callback"]
+    Sent --> Emitter

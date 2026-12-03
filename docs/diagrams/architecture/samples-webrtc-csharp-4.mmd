@@ -1,0 +1,10 @@
+flowchart TD
+    Managed["C# application"] --> PInvoke["P/Invoke declarations"]
+    PInvoke --> Export["WebRTC.cpp exported functions"]
+    Export --> Factory["Native connection factory"]
+    Factory --> Conn["Native WebRTC connection"]
+    Conn --> Channel["Native data channel"]
+    Channel --> Callback["Managed callback delegates"]
+    Callback --> Managed
+    Conn --> Chain["Microstack event chain"]
+    Chain --> Timer["Lifetime monitor"]

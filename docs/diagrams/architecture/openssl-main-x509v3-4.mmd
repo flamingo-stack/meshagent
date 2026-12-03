@@ -1,0 +1,5 @@
+flowchart TD
+    Resource["RFC 3779 Resource Extension"] --> Canonical["Canonicalize Resource Set"]
+    Canonical --> Subset["Check Inheritance and Subset"]
+    Subset --> Chain["Validate Certificate Chain"]
+    Chain --> Result["Accept or Reject Resource Delegation"]

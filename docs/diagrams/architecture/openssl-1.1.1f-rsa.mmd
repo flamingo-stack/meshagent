@@ -1,0 +1,16 @@
+flowchart TD
+    App["MeshAgent or OpenSSL Application"] --> EVP["EVP_PKEY Context Controls"]
+    App --> RSA["RSA Public API"]
+    RSA --> Key["RSA Key Material and Method"]
+    RSA --> Pad["Padding and Mask Generation"]
+    RSA --> Sign["Signing and Verification"]
+    RSA --> Encode["ASN.1 and X.509 Encoding"]
+    EVP --> RSA
+    Pad --> Digest["SHA Digest Contexts"]
+    Sign --> Digest
+    Encode --> Cert["X.509 and X.509v3 Objects"]
+    RSA --> TLS["SSL and TLS Certificate Operations"]
+    TLS --> SRP["SRP Handshake Structures"]
+    TLS --> Cipher["Cipher and Session Metadata"]
+    RSA --> Store["OSSL_STORE Key and Certificate Loading"]
+    Store --> UI["UI Password and PIN Input"]

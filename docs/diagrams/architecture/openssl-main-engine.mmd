@@ -1,0 +1,12 @@
+flowchart LR
+    App["MeshAgent Application"] --> EVP["EVP Operation Layer"]
+    App --> Formats["PKCS, OCSP, ESS, and X509 Formats"]
+    EVP --> Registry["ENGINE Registry"]
+    Registry --> Engine["ENGINE Implementation"]
+    Engine --> Algorithms["RSA, Cipher, Digest, RAND, and PKEY Methods"]
+    Algorithms --> Modes["CBC, GCM, CCM, OCB, XTS, and Wrap Modes"]
+    Formats --> EVP
+    Registry --> Errors["OpenSSL Error State"]
+    EVP --> Errors
+    Engine --> Errors
+    Errors --> BIO["BIO or Error String Output"]

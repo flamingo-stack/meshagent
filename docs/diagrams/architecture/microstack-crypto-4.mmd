@@ -1,0 +1,6 @@
+flowchart TD
+    Start["Input Bytes"] --> Select["Select Digest"]
+    Select --> Hash["Run One-Shot Hash"]
+    Hash --> Binary["Binary Digest"]
+    Binary --> Encode["Optional Hex Encoding"]
+    Encode --> Result["Digest Result"]

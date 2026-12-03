@@ -1,0 +1,12 @@
+flowchart TD
+    Create["Create Child Object"] --> Attach["Attach Native Pipe Handlers"]
+    Attach --> Running["Process Running"]
+    Running --> Output["Forward stdout and stderr"]
+    Running --> Input["Accept stdin writes"]
+    Running --> Terminate["Native Process Terminates"]
+    Terminate --> Capture["Capture Exit Code"]
+    Capture --> Emit["Emit exit Event"]
+    Emit --> Unlink["Remove Stream Back References"]
+    Unlink --> Reclaim["Allow Object and Native State Reclamation"]
+    Running --> Kill["kill()"]
+    Kill --> Terminate

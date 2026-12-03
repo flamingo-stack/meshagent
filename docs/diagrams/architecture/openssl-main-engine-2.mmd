@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant App as Application
+    participant Registry as Engine Registry
+    participant Engine as Engine Instance
+    participant Error as Error State
+
+    App->>Registry: Find engine by identifier
+    Registry-->>App: Structural engine reference
+    App->>Engine: Configure commands and methods
+    App->>Engine: Initialize functional reference
+    alt Initialization succeeds
+        Engine-->>App: Operational engine
+        App->>Engine: Execute EVP or engine operation
+        Engine-->>App: Result or method output
+    else Initialization fails
+        Engine->>Error: Record initialization failure
+        Error-->>App: Error code and diagnostics
+    end
+    App->>Engine: Finish functional reference

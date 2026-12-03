@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Caller
+    participant Transport
+    participant Chain
+    Caller->>Transport: Send buffer with ownership mode
+    Transport->>Chain: Queue or write bytes
+    alt Send completes immediately
+        Transport-->>Caller: COMPLETE
+    else Send is pending
+        Transport-->>Caller: INCOMPLETE
+        Chain-->>Transport: Writable event
+        Transport-->>Caller: Send-OK callback
+    else Send fails
+        Transport-->>Caller: ERROR
+    end
+    Caller->>Transport: Close transport

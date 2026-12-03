@@ -1,0 +1,12 @@
+flowchart TD
+    Start["Create Minimal Duktape Heap"] --> Settings["Store Engine Settings"]
+    Settings --> Loader["Initialize Module Loader and Datastore"]
+    Loader --> Permissions{{"Security Flags Permit Module?"}}
+    Permissions -->|"yes"| Native["Register Native Module"]
+    Permissions -->|"no"| Skip["Skip Restricted Module"]
+    Native --> Polyfills["Register Polyfills, Streams, PAC, os, and process"]
+    Skip --> Polyfills
+    Polyfills --> Timeout{{"Timeout Configured?"}}
+    Timeout -->|"yes"| Timer["Schedule Execution Timeout"]
+    Timeout -->|"no"| Ready["Return Ready Context"]
+    Timer --> Ready

@@ -1,0 +1,13 @@
+flowchart TD
+    Write["Script writes data"] --> Sink["Duplex stream write sink"]
+    Sink --> Split{{"Payload exceeds limit?"}}
+    Split -->|"Yes"| Fragments["Send bounded fragments"]
+    Split -->|"No"| Send["Send one native message"]
+    Fragments --> Ready["Native send completion"]
+    Send --> Ready
+    Ready --> Ack["Mark stream ready"]
+    Native["Native data callback"] --> Type["Inspect data type"]
+    Type --> Readable["Write string or buffer to readable side"]
+    Readable --> Script["Script receives data"]
+    Pause["Script pauses stream"] --> SCTPPause["Pause SCTP session"]
+    Resume["Script resumes stream"] --> SCTPResume["Resume SCTP session"]

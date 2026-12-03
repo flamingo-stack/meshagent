@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> Created
+    Created --> Initialized: "Create and initialize"
+    Initialized --> Listening: "Add listeners"
+    Listening --> Listening: "Emit or forward events"
+    Listening --> Initialized: "Remove listeners"
+    Initialized --> [*]: "Release through implementation lifecycle"

@@ -1,0 +1,10 @@
+flowchart LR
+    Caller["Update Orchestrator"] --> Verify["signcheck_verifysign()"]
+    Verify --> Platform{{"Windows Trust Path?"}}
+    Platform -->|"Yes"| Win["WinVerifyTrust and Certificate Inspection"]
+    Platform -->|"No"| Portable["Portable Signature Block Verification"]
+    Win --> Trust["Trusted Certificate Hash Check"]
+    Portable --> Crypto["Signature, Metadata, and File Digest Checks"]
+    Crypto --> Trust
+    Trust --> Compat["Architecture and Version Checks"]
+    Compat --> Result["Return 1 or 0"]

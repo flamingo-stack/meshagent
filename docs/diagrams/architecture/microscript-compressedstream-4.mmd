@@ -1,0 +1,9 @@
+flowchart TD
+    Runtime["Duktape Runtime"] --> Compressed["Microscript Compressedstream"]
+    Compressed --> DuktapeHelpers["Duktape Helpers"]
+    Compressed --> Duplex["Duplex Stream Layer"]
+    Compressed --> Events["Event Emitter Layer"]
+    Compressed --> ZlibLib["zlib"]
+    Compressed --> Memory["Microstack Memory Utilities"]
+    Duplex --> Readable["Readable Stream Behavior"]
+    Duplex --> Writable["Writable Stream Behavior"]

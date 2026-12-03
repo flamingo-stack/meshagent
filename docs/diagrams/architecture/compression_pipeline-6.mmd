@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Caller
+    participant Deflate
+    participant Window
+    participant Trees
+    participant Output
+    Caller->>Deflate: Provide next_in, avail_in, next_out, avail_out, flush
+    Deflate->>Deflate: Validate stream state and flush mode
+    Deflate->>Output: Flush pending bytes when present
+    Deflate->>Deflate: Write zlib or gzip header when required
+    Deflate->>Window: Fill lookahead and select matches
+    Window->>Trees: Tally literals and length-distance pairs
+    Trees->>Output: Emit selected DEFLATE block
+    Deflate->>Output: Flush pending bytes to caller buffer
+    Deflate-->>Caller: Return status and updated counters

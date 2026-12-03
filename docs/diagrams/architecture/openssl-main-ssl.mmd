@@ -1,0 +1,14 @@
+flowchart LR
+    App["Application"] --> Init["OpenSSL Initialization"]
+    App --> Ctx["SSL_CTX Shared Configuration"]
+    Ctx --> Method["SSL_METHOD Protocol Selection"]
+    Ctx --> Credentials["X509 Certificates and EVP_PKEY Keys"]
+    Ctx --> Verify["X509_STORE Verification Policy"]
+    Ctx --> SessionCache["SSL_SESSION Cache"]
+    Ctx --> Connection["SSL Connection"]
+    Connection --> Transport["BIO or File Descriptor"]
+    Connection --> Handshake["TLS or DTLS Handshake"]
+    Handshake --> Cipher["SSL_CIPHER Negotiation"]
+    Handshake --> Verify
+    Connection --> Data["Encrypted Application Data"]
+    Verify --> Store["OSSL_STORE and X509 Lookup"]

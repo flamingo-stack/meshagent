@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Enumerate os.networkInterfaces()"] --> Adapter["Visit each interface property"]
+    Adapter --> Records["Visit each address record"]
+    Records --> Valid{{"Has address and is up?"}}
+    Valid -->|"No"| Next["Continue enumeration"]
+    Valid -->|"Yes"| Store["Insert address into hashtable"]
+    Store --> Next
+    Next --> More{{"More records?"}}
+    More -->|"Yes"| Records
+    More -->|"No"| Result["Return address set"]

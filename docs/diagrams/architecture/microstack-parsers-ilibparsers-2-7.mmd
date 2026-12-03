@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Created
+    Created --> Configured: Add modules and handlers
+    Configured --> Running: Start chain
+    Running --> Running: Process I/O and timers
+    Running --> Stopping: Stop chain
+    Running --> Destroying: Destroy chain
+    Stopping --> Destroying
+    Destroying --> [*]

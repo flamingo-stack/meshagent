@@ -1,0 +1,13 @@
+flowchart LR
+    Controller["MeshAgent KVM Controller"] -->|"Commands through master pipe"| Master["Linux KVM Relay"]
+    Master -->|"Fork and supervise"| Slave["KVM Capture Child"]
+    Slave -->|"Load symbols dynamically"| X11["X11 and XTest Libraries"]
+    Slave -->|"Capture root window"| XShm["XShm Image Capture"]
+    XShm -->|"Desktop pixels"| Tiles["Tile Extraction and CRC State"]
+    Tiles -->|"Changed RGB tiles"| JPEG["JPEG Compression"]
+    JPEG -->|"Framed tile packets"| Output["Child-to-Master Pipe"]
+    Output --> Controller
+    X11 -->|"Keyboard and mouse injection"| Input["Remote Input Actions"]
+    Controller -->|"Key and mouse packets"| Input
+    X11 -->|"Cursor and modifier events"| Events["Cursor and Keyboard State"]
+    Events --> Output

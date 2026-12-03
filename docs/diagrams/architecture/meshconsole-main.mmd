@@ -1,0 +1,9 @@
+flowchart LR
+    OS["Operating System"] --> Entry["Meshconsole Main Entry Point"]
+    Entry --> Args["Argument And Environment Dispatch"]
+    Entry --> Platform["Platform Integration"]
+    Entry --> Script["Embedded JavaScript Selection"]
+    Entry --> Host["MeshAgent Host Container"]
+    Host --> Core["Agent Core Runtime"]
+    Host --> Micro["MicroStack And Microscript Services"]
+    Platform --> Host

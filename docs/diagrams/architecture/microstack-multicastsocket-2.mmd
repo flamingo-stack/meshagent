@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Network as "Network"
+    participant Socket as "Async UDP Socket"
+    participant Module as "Multicast Module"
+    participant App as "Application Callback"
+
+    Network->>Socket: Receive UDP datagram
+    Socket->>Module: Invoke protocol-specific handler
+    alt IPv6 source is IPv4-mapped
+        Module-->>Socket: Ignore duplicate traffic
+    else Datagram is accepted
+        Module->>App: Invoke OnData with buffer, length, source, and context
+        App-->>Module: Return pause decision
+    end

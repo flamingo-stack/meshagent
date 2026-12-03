@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Registered
+    Registered --> Active: "PUSH completes"
+    Active --> Active: "Address update callback"
+    Active --> Finalizing: "Duktape finalizer"
+    Finalizing --> [*]: "Destroy table and detach monitor"
+    Active --> ChainDestroying: "Chain teardown"
+    ChainDestroying --> [*]: "Finalizer skips safe removal"

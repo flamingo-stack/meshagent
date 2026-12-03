@@ -1,0 +1,14 @@
+flowchart LR
+    App["MeshAgent Application"] --> Print["printf and stderr output"]
+    App --> API["File Logging API"]
+    API --> Format["Timestamp and tool identity formatting"]
+    Format --> Writer["openframe_printf writer"]
+    Print --> Redirect["Platform stdout and stderr redirection"]
+    Redirect --> Tee["Platform tee thread"]
+    Writer --> File["Active log file"]
+    Tee --> File
+    Tee --> Console["Original console when available"]
+    Writer --> Rotate["Size check and rotation"]
+    Rotate --> Archive["Compressed archive"]
+    Writer --> Recovery["Disk failure tracking"]
+    Recovery --> Stdout["stdout fallback"]

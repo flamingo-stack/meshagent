@@ -1,0 +1,8 @@
+flowchart LR
+    Bytes["HTTP Bytes"] --> Parse["ILibParsePacketHeader"]
+    Parse --> Packet["ILibHTTPPacket"]
+    Packet --> Headers["packetheader_field_node List"]
+    Packet --> Body["Body And Length"]
+    Packet --> Inspect["Lookup, Clone, Or Modify"]
+    Inspect --> Serialize["ILibGetRawPacket"]
+    Serialize --> BytesOut["HTTP Bytes"]

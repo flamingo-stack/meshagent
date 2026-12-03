@@ -1,0 +1,13 @@
+flowchart TD
+    Module["Encryptionstream module"] --> Factory["Create(options)"]
+    Factory --> State["Encryptionstream native state"]
+    State --> EncContext["AES-256-CTR encrypt context"]
+    State --> DecContext["AES-256-CTR decrypt context"]
+    State --> Encrypted["encryptedStream"]
+    State --> Decrypted["decryptedStream"]
+    Encrypted --> DecryptSink["Decrypt write sink"]
+    DecryptSink --> DecryptedOutput["Decrypted output"]
+    Decrypted --> EncryptSink["Encrypt write sink"]
+    EncryptSink --> EncryptedOutput["Encrypted output"]
+    Finalizer["Duktape finalizer"] --> EncContext
+    Finalizer --> DecContext

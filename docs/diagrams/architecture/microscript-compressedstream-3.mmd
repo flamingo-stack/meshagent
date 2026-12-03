@@ -1,0 +1,10 @@
+flowchart TD
+    Input["Input Chunk"] --> Transform["Deflate or Inflate"]
+    Transform --> Produced["Produced Output"]
+    Produced --> Consumer["Duplex Stream Consumer"]
+    Consumer --> Decision{{"Consumer Paused?"}}
+    Decision -->|"No"| Ready["Mark Stream Ready"]
+    Decision -->|"Yes"| Save["Save Remaining Input"]
+    Save --> Resume["Resume Callback"]
+    Resume --> Transform
+    Ready --> Next["Accept Next Chunk"]

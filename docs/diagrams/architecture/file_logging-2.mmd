@@ -1,0 +1,17 @@
+flowchart TD
+    Start["Application starts"] --> Enable["enable_file_logging"]
+    Enable --> Open["Open active log in append mode"]
+    Open --> Banner["Write startup banner"]
+    Banner --> Pipe["Create pipe and tee thread"]
+    Pipe --> Redirect["Redirect stdout and stderr"]
+    Redirect --> Output["Application emits output"]
+    Output --> Format["Format timestamped line"]
+    Format --> Lock["Acquire logging mutex"]
+    Lock --> Disk["Write and flush active file"]
+    Disk --> Check["Update size and check threshold"]
+    Check --> Limit{{"At size limit?"}}
+    Limit -->|"No"| Unlock["Release mutex"]
+    Limit -->|"Yes"| Rotate["Rotate active file"]
+    Rotate --> Unlock
+    Unlock --> Backup["Write final buffer to stdout"]
+    Backup --> Output

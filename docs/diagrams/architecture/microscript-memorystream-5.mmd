@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Producer as Producer Stream
+    participant Duplex as Duplex Stream
+    participant Memory as MemoryStream
+    Producer->>Duplex: write bytes
+    Duplex->>Memory: OnWrite(chunk)
+    Memory-->>Duplex: COMPLETE
+    Producer->>Duplex: end
+    Duplex->>Memory: OnEnd()
+    Memory->>Duplex: WriteEnd()
+    Duplex-->>Producer: end propagated
+    Producer->>Memory: read buffer

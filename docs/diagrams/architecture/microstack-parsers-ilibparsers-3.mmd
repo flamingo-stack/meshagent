@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Caller
+    participant Timer as "Lifetime Monitor"
+    participant Chain as "Microstack Chain"
+    participant Callback
+    Caller->>Timer: "Register data and delay"
+    Timer->>Chain: "Shorten poll timeout"
+    Chain->>Timer: "Pre-select check"
+    Timer->>Callback: "Dispatch when expired"
+    Callback-->>Timer: "Return"
+    Timer->>Timer: "Release timer record"

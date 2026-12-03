@@ -1,0 +1,17 @@
+flowchart TD
+    Open["Open datastore file"] --> Scan["Scan records from offset zero"]
+    Scan --> Header["Read and normalize header"]
+    Header --> Hash["Hash value with SHA-384"]
+    Hash --> Valid{{"Record valid?"}}
+    Valid -->|"Yes"| Apply["Apply value or tombstone to key table"]
+    Valid -->|"Compressed key marker"| ApplyCompressed["Accept compressed record"]
+    Valid -->|"No"| Recovery["Restore last valid position"]
+    Apply --> More{{"More records?"}}
+    ApplyCompressed --> More
+    More -->|"Yes"| Scan
+    More -->|"No"| Ready["Datastore ready"]
+    Recovery --> Legacy{{"Legacy format?"}}
+    Legacy -->|"Yes"| Convert["Read legacy records and compact"]
+    Legacy -->|"No"| Corrupt["Report or truncate corruption"]
+    Convert --> Ready
+    Corrupt --> Ready

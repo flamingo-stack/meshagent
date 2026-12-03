@@ -1,0 +1,7 @@
+flowchart LR
+    JS["Duktape Stream Object"] --> DS["ILibDuktape_DuplexStream"]
+    DS --> WS["Writable Stream Side"]
+    DS --> RS["Readable Stream Side"]
+    WS --> WH["Native Write and End Callbacks"]
+    RS --> PH["Pause, Resume, Pipe, and Unshift Hooks"]
+    RS --> OUT["Readable Consumers"]

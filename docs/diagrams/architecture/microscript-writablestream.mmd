@@ -1,0 +1,7 @@
+graph LR
+    Runtime["Duktape Runtime"] -->|"JavaScript stream operations"| Bridge["Microscript Writablestream"]
+    Bridge -->|"Write callback"| Sink["Native Write Sink"]
+    Bridge -->|"End callback"| EndSink["Native End Sink"]
+    Bridge -->|"Optional flush callback"| Flush["Native Flush Handler"]
+    Source["Readable Stream"] -->|"Pipe relationship"| Bridge
+    Sink -->|"ILibTransport_DoneState"| Bridge

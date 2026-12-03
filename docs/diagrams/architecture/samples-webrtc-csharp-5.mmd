@@ -1,0 +1,10 @@
+flowchart LR
+    Offerer["Offerer session"] -->|"SDP offer"| Rendezvous["Local HTTP rendezvous"]
+    Rendezvous -->|"SDP offer"| Answerer["Browser or second application"]
+    Answerer -->|"SDP answer"| Rendezvous
+    Rendezvous -->|"SDP answer"| Offerer
+    Offerer --> ICE["STUN and ICE candidate gathering"]
+    Answerer --> ICE
+    ICE --> DTLS["DTLS transport"]
+    DTLS --> SCTP["SCTP association"]
+    SCTP --> Data["WebRTC data channel payloads"]

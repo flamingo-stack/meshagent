@@ -1,0 +1,10 @@
+flowchart LR
+    Command["Logger Command"] --> Enable["Enable or Disable"]
+    Command --> Read["Read Stored Records"]
+    Command --> ResetFile["Reset File"]
+    Command --> ResetFlags["Reset Module and Verbosity Flags"]
+    Enable --> Store["File-Backed Store"]
+    Read --> Store
+    ResetFile --> Store
+    ResetFlags --> Store
+    Store --> Response["Transport Response"]

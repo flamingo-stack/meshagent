@@ -1,0 +1,9 @@
+flowchart LR
+    PlainInput["Plaintext input"] --> DecryptedStream["decryptedStream write"]
+    DecryptedStream --> EncryptUpdate["EVP_EncryptUpdate"]
+    EncryptUpdate --> CipherOutput["Ciphertext output"]
+    CipherOutput --> EncryptedReader["encryptedStream readable side"]
+    CipherInput["Ciphertext input"] --> EncryptedStream["encryptedStream write"]
+    EncryptedStream --> DecryptUpdate["EVP_DecryptUpdate"]
+    DecryptUpdate --> PlainOutput["Plaintext output"]
+    PlainOutput --> DecryptedReader["decryptedStream readable side"]

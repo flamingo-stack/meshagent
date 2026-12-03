@@ -1,0 +1,9 @@
+flowchart LR
+    Item["ASN1_ITEM"] --> Template["ASN1_TEMPLATE Array"]
+    Template --> Sequence["SEQUENCE or CHOICE Layout"]
+    Template --> ADB["ASN1_ADB Selector Table"]
+    Item --> Encode["i2d Encoding"]
+    Item --> Decode["d2i Decoding"]
+    Encode --> DER["DER Bytes"]
+    Decode --> Value["ASN1_VALUE"]
+    Value --> Preserve["ASN1_ENCODING Preservation"]

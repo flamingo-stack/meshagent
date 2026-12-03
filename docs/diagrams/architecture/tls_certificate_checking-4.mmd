@@ -1,0 +1,7 @@
+stateDiagram-v2
+    [*] --> Running: Worker starts
+    Running --> Done: Worker publishes verdict
+    Running --> Abandoned: Chain thread gives up
+    Done --> Collected: Chain thread caches result
+    Collected --> [*]: Job freed by chain thread
+    Abandoned --> [*]: Worker frees job on return

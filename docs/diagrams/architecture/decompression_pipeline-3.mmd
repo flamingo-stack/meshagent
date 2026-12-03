@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Caller
+    participant Inflate as Inflate State Machine
+    participant Tables as Huffman Tables
+    participant Window as Sliding Window
+    participant Output as Output Buffer
+    Caller->>Inflate: Provide input and output buffers
+    Inflate->>Inflate: Load pointers and bit accumulator
+    Inflate->>Tables: Decode block type and symbols
+    Tables-->>Inflate: Literal or length-distance instruction
+    Inflate->>Output: Write literal or expanded match
+    Inflate->>Window: Preserve recent output when required
+    Inflate-->>Caller: Return progress or stream status
+    Caller->>Inflate: Resume with additional buffers

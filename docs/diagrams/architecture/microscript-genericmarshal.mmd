@@ -1,0 +1,12 @@
+flowchart LR
+    JS["Duktape JavaScript"] --> GM["_GenericMarshal API"]
+    GM --> VAR["Native Variables"]
+    GM --> PROXY["Native Proxy"]
+    GM --> CALLBACK["Callback Bridges"]
+    PROXY --> LOADER["Dynamic Library Loader"]
+    LOADER --> NATIVE["Native Symbols"]
+    NATIVE --> CALLBACK
+    CALLBACK --> EVENTS["Duktape EventEmitter"]
+    EVENTS --> JS
+    GM --> CHAIN["MicroStack Chain"]
+    CHAIN --> WORKER["Worker Threads"]

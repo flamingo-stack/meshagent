@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Socket
+    participant Chain
+    participant Parser
+    participant Handler
+    Socket->>Chain: Signal readable data
+    Chain->>Parser: Provide buffer and length
+    Parser->>Parser: Parse start line and headers
+    Parser-->>Handler: ILibHTTPPacket
+    Handler->>Parser: Read or update headers and body
+    Handler->>Parser: Serialize response packet
+    Parser-->>Chain: Response bytes and ownership mode
+    Chain-->>Socket: Send through transport

@@ -1,0 +1,10 @@
+flowchart LR
+    Console["Remote Console"] -->|"KVM protocol messages"| Agent["MeshAgent Main Daemon"]
+    Agent -->|"Creates listener"| Socket["Unix Domain Socket"]
+    Agent -->|"Creates signal file"| Queue["LaunchAgent Queue Directory"]
+    Queue -->|"QueueDirectories trigger"| Launch["macOS LaunchAgent"]
+    Launch -->|"Starts -kvm1"| Kvm["Meshcore Kvm Macos"]
+    Kvm -->|"Connects back"| Socket
+    Kvm -->|"Code-signature verification"| Auth["mac_kvm_auth"]
+    Kvm -->|"Captures display"| Graphics["CoreGraphics"]
+    Kvm -->|"Sends tiles and events"| Agent

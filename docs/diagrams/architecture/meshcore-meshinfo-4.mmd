@@ -1,0 +1,10 @@
+flowchart TD
+    Request["Power-State Request"] --> Action{{"Supported Action?"}}
+    Action -->|"No"| Failure["Return 0"]
+    Action -->|"Yes"| Platform{{"Target Platform"}}
+    Platform --> Win["Windows Privilege and Power API"]
+    Platform --> Unix["Unix Reboot or Sleep API"]
+    Platform --> Stub["Unsupported Target Stub"]
+    Win --> Result["Return Success or Failure"]
+    Unix --> Result
+    Stub --> Failure

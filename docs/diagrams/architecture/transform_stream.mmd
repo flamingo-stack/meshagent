@@ -1,0 +1,11 @@
+flowchart TD
+    Source["Transform Source"] --> Write["Transform Write Sink"]
+    Write --> Native["Native Transform Handler"]
+    Native --> Target["Transform Target"]
+    Target --> Paused{{"Target Paused?"}}
+    Paused -->|"yes"| Incomplete["Source Reports Incomplete"]
+    Paused -->|"no"| Complete["Source Reports Complete"]
+    Target --> Resume["Target Resumes"]
+    Resume --> Ready["Source Ready"]
+    Source --> End["End Sink"]
+    End --> Close["Target Write End"]

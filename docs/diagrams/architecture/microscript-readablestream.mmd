@@ -1,0 +1,12 @@
+flowchart LR
+    Producer["Native Producer"] --> Write["WriteDataEx"]
+    Write --> Dispatch{{"Destination Available?"}}
+    Dispatch -->|"Native sink"| Writable["Writable Stream"]
+    Dispatch -->|"JavaScript sink"| Chain["Microstack Chain"]
+    Dispatch -->|"No consumer"| Buffer["Paused Data Buffer"]
+    Chain --> Emitter["Duktape EventEmitter"]
+    Emitter --> Data["data Event"]
+    Buffer --> Resume["resume or Pipe"]
+    Resume --> Write
+    Writable --> Flush["Write Flush"]
+    Flush --> Resume

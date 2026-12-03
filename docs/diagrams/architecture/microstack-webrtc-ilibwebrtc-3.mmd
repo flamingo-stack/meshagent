@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Peer as Peer
+    participant UDP as UDP Or TURN
+    participant Stun as STUN And ICE
+    participant Dtls as DTLS
+    participant Sctp as SCTP
+    participant App as Application
+    Peer->>UDP: Candidate, DTLS, Or TURN packet
+    UDP->>Stun: ILibStun_OnUDP
+    Stun->>Stun: Validate STUN and ICE attributes
+    Stun->>Dtls: Route authenticated DTLS bytes
+    Dtls->>Dtls: Complete handshake or decrypt data
+    Dtls->>Sctp: Pass plaintext SCTP packet
+    Sctp->>Sctp: Validate CRC and process chunks
+    Sctp->>App: Invoke data-channel or data callback
+    App->>Sctp: Send application data
+    Sctp->>Dtls: Build and encrypt SCTP packet
+    Dtls->>UDP: Send direct UDP or TURN relay bytes

@@ -1,0 +1,19 @@
+flowchart TD
+    Init["Initialize inflate stream"] --> Header["Read zlib, gzip, or raw header"]
+    Header --> Dict{"Preset dictionary required?"}
+    Dict -->|"Yes"| Need["Return dictionary request"]
+    Dict -->|"No"| Block["Read DEFLATE block header"]
+    Need --> SetDict["Install matching dictionary"]
+    SetDict --> Block
+    Block --> Type{"Block type?"}
+    Type -->|"Stored"| Copy["Copy stored bytes"]
+    Type -->|"Fixed"| Fixed["Use fixed decode tables"]
+    Type -->|"Dynamic"| Dynamic["Build decode tables"]
+    Fixed --> Decode["Decode literals and matches"]
+    Dynamic --> Decode
+    Copy --> Next["Advance to next block"]
+    Decode --> Next
+    Next --> Last{"Last block?"}
+    Last -->|"No"| Block
+    Last -->|"Yes"| Trailer["Check checksum and length"]
+    Trailer --> Result["Return stream end or data error"]

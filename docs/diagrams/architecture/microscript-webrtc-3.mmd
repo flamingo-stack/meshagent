@@ -1,0 +1,8 @@
+stateDiagram-v2
+    [*] --> Created
+    Created --> Active: "factory exposed"
+    Active --> CreatingConnection: "createConnection()"
+    CreatingConnection --> Active: "connection returned"
+    Active --> Finalizing: "Duktape finalizer"
+    Finalizing --> Removed: "remove factory from chain"
+    Removed --> [*]

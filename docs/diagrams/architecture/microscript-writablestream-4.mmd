@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Source as Readable Stream
+    participant Stream as Writable Stream
+    participant Sink as Native Write Sink
+    participant Runtime as Duktape Runtime
+    Source->>Stream: Pipe readable data
+    Stream->>Runtime: Expose or route stream operation
+    Runtime->>Stream: Deliver write request
+    Stream->>Sink: Invoke WriteSink with buffer
+    Sink-->>Stream: Return transport completion state
+    Stream-->>Source: Continue or defer pipe flow
+    Runtime->>Stream: Deliver end request
+    Stream->>Sink: Invoke EndSink

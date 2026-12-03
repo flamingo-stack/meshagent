@@ -1,0 +1,12 @@
+flowchart LR
+    Caller["MeshAgent Caller"] --> API["Wincrypto API"]
+    API --> Context["Crypto Context"]
+    Context --> Provider["Windows CNG Provider"]
+    Context --> Store["Windows MY Certificate Store"]
+    Provider --> Key["Persistent RSA Private Key"]
+    Store --> Cert["X.509 Certificate"]
+    API --> Hash["Hash and Random Operations"]
+    API --> CMS["PKCS#7 Sign and Decrypt"]
+    Cert --> CMS
+    Key --> CMS
+    Registry["MeshAgent Registry Metadata"] --> Context

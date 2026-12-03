@@ -1,0 +1,12 @@
+flowchart LR
+    Script["Microscript Duktape Context"] --> API["attachDebugger API"]
+    API --> State["ILibDuktape_Debugger State"]
+    State --> Listener["Loopback TCP Listener"]
+    Listener --> Client["Debugger Client Socket"]
+    Client --> Callbacks["Duktape Debugger Callbacks"]
+    Callbacks --> Script
+    API --> Web["Restricted Debugger Web Engine"]
+    Web --> Modules["promise and duktape-debugger Modules"]
+    Web --> HostBridge["Host Cooperation and GC Bridges"]
+    HostBridge --> Chain["Application Microstack Chain"]
+    Chain --> Script

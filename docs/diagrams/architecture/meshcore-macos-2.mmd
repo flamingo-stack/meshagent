@@ -1,0 +1,8 @@
+flowchart TD
+    Start["Start macOS setup or health check"] --> Assistant["Collect installation choice and paths"]
+    Assistant --> Decision{{"Cancelled?"}}
+    Decision -->|"Yes"| Stop["Stop without installation"]
+    Decision -->|"No"| Inspect["Inspect LaunchDaemon plist"]
+    Inspect --> Parse["Extract label, program path, and update flag"]
+    Parse --> Permissions["Check required TCC permissions"]
+    Permissions --> Report["Return platform status to caller"]

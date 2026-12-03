@@ -1,0 +1,12 @@
+flowchart LR
+    Runtime["Duktape Runtime"] --> Module["child_process Module"]
+    Module --> Manager["ILibProcessPipe Manager"]
+    Manager --> Process["Native Child Process"]
+    Process --> Stdout["Native stdout Pipe"]
+    Process --> Stderr["Native stderr Pipe"]
+    Process --> Stdin["Native stdin Pipe"]
+    Stdout --> ReadableOut["Readable Stream"]
+    Stderr --> ReadableErr["Readable Stream"]
+    WritableIn["Writable Stream"] --> Stdin
+    Process --> Events["EventEmitter exit and error"]
+    Manager --> Chain["ILib Chain"]

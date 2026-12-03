@@ -1,0 +1,13 @@
+flowchart TD
+    WatchCall["fs.watch(path)"] --> Platform["Platform Watch Setup"]
+    Platform --> Linux["Linux inotify"]
+    Platform --> Mac["macOS kqueue Worker"]
+    Platform --> Windows["Windows ReadDirectoryChangesW"]
+    Linux --> Chain["Microstack Event Loop"]
+    Mac --> Chain
+    Windows --> Chain
+    Chain --> Decode["Decode Native Notification"]
+    Decode --> Emit["Emit change Event"]
+    Emit --> Listener["JavaScript Listener"]
+    Listener --> Close["watcher.close()"]
+    Close --> Cleanup["Remove Native Watch"]

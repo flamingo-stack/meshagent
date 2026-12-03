@@ -1,0 +1,8 @@
+flowchart TD
+    Input["Writable Input"] --> Source["Transform Source"]
+    Source --> Handler["Native Transform Handler"]
+    Handler --> Target["Transform Target"]
+    Target --> Consumer["Readable Consumer"]
+    Target --> State{{"Target Paused?"}}
+    State -->|"yes"| Wait["Return Incomplete"]
+    State -->|"no"| Complete["Return Complete"]

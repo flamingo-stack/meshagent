@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant App as Caller
+    participant Mon as Address Monitor
+    participant OS as Operating System
+    participant Chain as Microstack Chain
+    App->>Mon: Create(chain, handler, user)
+    Mon->>OS: Register address-change notification
+    OS-->>Chain: Socket readiness or async completion
+    Chain->>Mon: Process notification
+    Mon->>Mon: Check for RTM_NEWADDR or RTM_DELADDR
+    Mon->>App: Invoke onUpdate(monitor, user)
+    Mon->>OS: Re-arm notification on Windows

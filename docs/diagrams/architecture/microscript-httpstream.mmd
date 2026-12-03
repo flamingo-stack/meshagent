@@ -1,0 +1,13 @@
+flowchart LR
+    Script["Microscript Application"] --> Modules["http and https Module Bindings"]
+    Modules --> Request["Client Request"]
+    Modules --> Server["HTTP or HTTPS Server"]
+    Modules --> WebSocket["WebSocket Stream"]
+    Request --> Agent["Connection Agent"]
+    Agent --> Socket["net or tls Socket"]
+    Server --> Socket
+    Socket --> HttpStream["HTTP Stream"]
+    HttpStream --> WebClient["MicroStack Web Client Parser"]
+    HttpStream --> EventEmitter["Duktape Event Emitter"]
+    HttpStream --> Duplex["Duktape Duplex Streams"]
+    WebSocket --> Duplex

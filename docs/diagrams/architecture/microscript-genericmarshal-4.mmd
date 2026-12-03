@@ -1,0 +1,9 @@
+flowchart TD
+    ASYNC["Call async method"] --> STORE["Retain Arguments"]
+    STORE --> QUEUE["Signal Worker"]
+    QUEUE --> RUN["Invoke Native Function"]
+    RUN --> RESULT["Capture Result And Last Error"]
+    RESULT --> EVENT["Schedule On Duktape Event Loop"]
+    EVENT --> RESOLVE["Resolve Promise"]
+    ASYNC --> ABORT["abort"]
+    ABORT --> REJECT["Reject Or Join Worker"]

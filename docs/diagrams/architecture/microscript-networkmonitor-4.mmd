@@ -1,0 +1,9 @@
+flowchart TD
+    Update["Native network update"] --> Change["Emit change"]
+    Change --> Current["Create current address table"]
+    Current --> Added["Current minus previous"]
+    Added --> AddEvents["Emit add(address)"]
+    AddEvents --> Removed["Previous minus current"]
+    Removed --> RemoveEvents["Emit remove(address)"]
+    RemoveEvents --> Destroy["Destroy previous table"]
+    Destroy --> Replace["Store current as baseline"]

@@ -1,0 +1,9 @@
+flowchart TD
+    Input["Four-Byte Command Header"] --> Parse["Read Module and Flags"]
+    Parse --> Session["Find or Create Session"]
+    Session --> Decision{{"Verbosity Bits Set?"}}
+    Decision -->|"Yes"| Update["Enable or Disable Modules"]
+    Update --> Report["Send Status Update"]
+    Decision -->|"No"| ModuleCheck{{"Module Is Nonzero?"}}
+    ModuleCheck -->|"Yes"| Sink["Invoke Registered Command Sink"]
+    ModuleCheck -->|"No"| Done["No Further Action"]

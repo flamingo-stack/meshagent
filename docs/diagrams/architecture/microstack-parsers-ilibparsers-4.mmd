@@ -1,0 +1,8 @@
+flowchart LR
+    Input["XML Buffer"] --> Parse["Parse XML Tokens"]
+    Parse --> Process["Validate And Link Nodes"]
+    Process --> Attributes["Read Attributes"]
+    Process --> Namespaces["Build Namespace Tables"]
+    Namespaces --> Resolve["Resolve Namespace Scope"]
+    Process --> Inner["Read Inner XML"]
+    Process --> Cleanup["Destroy Node List"]

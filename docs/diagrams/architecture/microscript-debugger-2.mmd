@@ -1,0 +1,19 @@
+flowchart TD
+    Start["Script Calls attachDebugger"] --> Validate["Check Debugger Support and Existing Attachment"]
+    Validate -->|"unsupported or duplicate"| Reject["Reject Promise"]
+    Validate -->|"valid"| Source["Populate Script Source"]
+    Source --> Socket["Create and Bind Loopback TCP Socket"]
+    Socket --> Engine["Start Restricted Debugger Web Engine"]
+    Engine -->|"failure"| RejectEngine["Reject Promise"]
+    Engine -->|"success"| Suspend["Suspend Host Context While Port Is Published"]
+    Suspend --> Resolve["Resolve With Web Port"]
+    Resolve --> WaitCheck{{"Wait for Promise Event?"}}
+    WaitCheck -->|"no"| Monitor["Listen and Register Microstack Monitor"]
+    WaitCheck -->|"yes"| Event["Wait for settled Event"]
+    Event --> Monitor
+    Monitor --> Accept["Accept Debugger Client"]
+    Accept --> Attach["Attach Duktape Debugger Callbacks"]
+    Attach --> Active["Debugger Session Active"]
+    Active --> Detach["Detach or Socket Failure"]
+    Detach --> Cleanup["Close Client, Stop Reporting, Resume Waiting"]
+    Cleanup --> Monitor

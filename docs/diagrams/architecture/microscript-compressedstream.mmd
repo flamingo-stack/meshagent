@@ -1,0 +1,11 @@
+flowchart LR
+    Script["Microscript Code"] --> Loader["Duktape Module Loader"]
+    Loader --> Module["compressed-stream Module"]
+    Module --> Compressor["Compressor Duplex Stream"]
+    Module --> Decompressor["Decompressor Duplex Stream"]
+    Compressor --> Zlib["zlib Deflate State"]
+    Decompressor --> ZlibInflate["zlib Inflate State"]
+    Compressor --> Output["Readable Data Events"]
+    Decompressor --> Output
+    Module --> OneShot["One-Shot Helpers"]
+    OneShot --> Native["ILibDeflate and ILibInflate"]

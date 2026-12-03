@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Native as Native Consumer
+    participant Emitter as Event Emitter
+    participant Duktape as Duktape Context
+    participant Listener as JavaScript Listener
+    Native->>Emitter: Prepare event and event name
+    Emitter->>Duktape: Invoke emit method
+    Duktape->>Listener: Dispatch listener callbacks
+    Listener-->>Duktape: Return callback result
+    Duktape-->>Emitter: Complete dispatch
+    Emitter-->>Native: Expose return value when requested

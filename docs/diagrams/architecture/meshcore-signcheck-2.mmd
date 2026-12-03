@@ -1,0 +1,8 @@
+flowchart TD
+    Signcheck["Meshcore Signcheck"] --> Defines["Mesh Defines"]
+    Signcheck --> Header["Signcheck Interface"]
+    Signcheck --> Parsers["Microstack Parsers"]
+    Signcheck --> Crypto["Microstack Crypto"]
+    Signcheck --> Windows["Windows Trust and Version APIs"]
+    Crypto --> Certificate["util_cert State"]
+    Crypto --> Digest["SHA-384 Digest Operations"]

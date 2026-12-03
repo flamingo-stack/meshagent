@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Agent as "Main Daemon"
+    participant Queue as "Queue Directory"
+    participant Launch as "LaunchAgent"
+    participant Kvm as "-kvm1 Process"
+    participant Auth as "Code Signature Check"
+
+    Agent->>Agent: Create and bind Unix socket
+    Agent->>Queue: Create directory and session-active file
+    Queue->>Launch: QueueDirectories condition becomes active
+    Launch->>Kvm: Start KVM process
+    Kvm->>Agent: Connect to Unix socket
+    Agent->>Auth: Verify peer PID and code signature
+    Auth-->>Agent: Accept or reject connection
+    Agent-->>Kvm: Establish KVM session
+    Agent->>Queue: Remove signal file during cleanup
+    Queue->>Launch: Queue directory becomes empty
+    Launch-->>Kvm: Stop KVM process

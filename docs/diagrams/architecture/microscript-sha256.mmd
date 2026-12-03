@@ -1,0 +1,13 @@
+flowchart LR
+    Runtime["Duktape Microscript Runtime"] --> Registry["Duktape Module Search Registry"]
+    Registry --> HashModules["MD5Stream, SHA1Stream, SHA256Stream"]
+    Registry --> ExtendedHash["SHA384Stream, SHA512Stream"]
+    Registry --> SigningModules["Signer, Verifier, RSA"]
+    HashModules --> Stream["Writable Stream Adapter"]
+    ExtendedHash --> Stream
+    SigningModules --> Stream
+    Stream --> Digest["OpenSSL EVP Digest Context"]
+    SigningModules --> Crypto["OpenSSL EVP Sign and Verify"]
+    Crypto --> Certificate["util_cert Certificate and Key"]
+    Stream --> Events["Duktape Event Emitter"]
+    Events --> Result["Buffer Result or Promise Outcome"]

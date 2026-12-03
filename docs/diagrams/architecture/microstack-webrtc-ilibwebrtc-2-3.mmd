@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant App as Application
+    participant Stun as STUN and ICE
+    participant Turn as TURN Client
+    participant Peer as Remote Peer
+    App->>Stun: Start client and configure callbacks
+    App->>Stun: Provide sockaddr_in STUN server
+    Stun-->>App: Report public sockaddr_in endpoint
+    Stun->>Peer: Exchange ICE candidates
+    App->>Turn: Connect using sockaddr_in server
+    Turn-->>App: Return sockaddr_in6 relayed endpoint
+    App->>Turn: Add sockaddr_in6 permission or binding
+    Turn->>Peer: Send relay data

@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> Opened
+    Opened --> Paused: "createReadStream"
+    Paused --> Reading: "resume"
+    Reading --> Paused: "downstream backpressure"
+    Reading --> Ended: "EOF or requested range complete"
+    Opened --> Writing: "createWriteStream write"
+    Writing --> Closed: "end and autoClose"
+    Ended --> Closed: "autoClose"
+    Paused --> Closed: "finalizer with autoClose"
+    Writing --> Closed: "finalizer with autoClose"
+    Closed --> [*]

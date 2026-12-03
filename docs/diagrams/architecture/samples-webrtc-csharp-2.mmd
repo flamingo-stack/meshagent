@@ -1,0 +1,15 @@
+flowchart TD
+    Start["Application starts"] --> Load["Load sample HTML"]
+    Load --> Server["Start local rendezvous server"]
+    Server --> Chain["Start Microstack chain"]
+    Chain --> Choice{{"Connection mode?"}}
+    Choice -->|"Browser starts"| StartPage["GET /start"]
+    Choice -->|"Application prepares passive page"| PassivePage["GET /passive"]
+    Choice -->|"Local process pair"| Pipe["Named pipe offer exchange"]
+    StartPage --> Session["Create SessionForm"]
+    PassivePage --> Session
+    Pipe --> Session
+    Session --> Offer["Generate or set SDP offer"]
+    Offer --> ICE["Gather host and optional STUN candidates"]
+    ICE --> Connect["Establish DTLS and SCTP"]
+    Connect --> Data["Open WebRTC data channel"]

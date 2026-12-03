@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Caller
+    participant Crypto as Microstack Crypto
+    participant Cert as Certificate and Key
+    Caller->>Crypto: Load or construct util_cert
+    Caller->>Crypto: Sign data or encrypt data
+    Crypto->>Cert: Use private or public key material
+    Cert-->>Crypto: Signature or ciphertext
+    Crypto-->>Caller: Output buffer and status
+    Caller->>Crypto: Verify or decrypt output
+    Crypto->>Cert: Validate signature or unwrap ciphertext
+    Cert-->>Crypto: Plaintext or verification result
+    Crypto-->>Caller: Result

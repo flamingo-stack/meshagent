@@ -1,0 +1,8 @@
+flowchart TD
+    Chain["MicroStack chain"] --> AsyncSocket["ILibAsyncSocket event module"]
+    AsyncSocket --> UdpData["ILibAsyncUDPSocket_Data"]
+    UdpData --> NativeSocket["Native UDP socket"]
+    NativeSocket --> Receive["Receive datagram"]
+    Receive --> OnData["ILibAsyncUDPSocket_OnData callback"]
+    UdpData --> OnSendOK["ILibAsyncUDPSocket_OnSendOK callback"]
+    Config["Bind and multicast configuration"] --> NativeSocket

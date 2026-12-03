@@ -1,0 +1,11 @@
+flowchart LR
+    Create["Create Manager"] --> Spawn["Spawn Process"]
+    Spawn --> Pipes["Create Standard Stream Pipes"]
+    Pipes --> Register["Register Readers And Exit Handler"]
+    Register --> Run["Run Chain"]
+    Run --> Read["Read Output"]
+    Run --> Write["Write Standard Input"]
+    Read --> Exit["Detect Process Exit Or Broken Pipe"]
+    Write --> Exit
+    Exit --> Callback["Invoke Exit Callback"]
+    Callback --> Destroy["Destroy Process And Pipes"]

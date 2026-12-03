@@ -1,0 +1,10 @@
+flowchart LR
+    App["Application"] --> WebRTC["Microstack WebRTC"]
+    WebRTC --> ICE["ICE and STUN"]
+    WebRTC --> TURN["TURN Relay"]
+    WebRTC --> ORTC["ORTC Candidate API"]
+    ICE --> IPv4["sockaddr_in"]
+    TURN --> IPv4
+    TURN --> IPv6["sockaddr_in6"]
+    ORTC --> IPv6
+    WebRTC --> Generic["sockaddr"]

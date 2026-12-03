@@ -1,0 +1,6 @@
+flowchart TD
+    Integer["writeUInt16BE or writeUInt32BE"] --> Width["Read Hidden Size"]
+    Width --> Convert["Convert to Network Byte Order"]
+    Convert --> External["Create Temporary External Buffer"]
+    External --> Write["Invoke Instance write"]
+    Write --> Accumulate["Normal Memory Accumulation"]

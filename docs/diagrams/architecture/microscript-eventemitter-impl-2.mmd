@@ -1,0 +1,10 @@
+flowchart TD
+    Create["Create Emitter"] --> Existing{{"Emitter Already Attached?"}}
+    Existing -->|"Yes"| Reuse["Reuse Native State"]
+    Existing -->|"No"| State["Allocate Native State"]
+    State --> Tables["Create Event and Return Tables"]
+    Tables --> Methods["Install Emitter Methods"]
+    Methods --> Builtins["Create Infrastructure Events"]
+    Builtins --> Finalizer["Attach Finalizer"]
+    Reuse --> Ready["Emitter Ready"]
+    Finalizer --> Ready

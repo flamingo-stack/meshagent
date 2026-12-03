@@ -1,0 +1,9 @@
+flowchart TD
+    Start["Process starts"] --> Args["Inspect command-line arguments"]
+    Args --> Chain["Create MicroStack chain"]
+    Chain --> Factory["Create WebRTC connection factory"]
+    Factory --> Server["Create rendezvous server on port 5350"]
+    Server --> Assets["Load browser HTML assets"]
+    Assets --> Loop["Start MicroStack event chain"]
+    Loop --> Stop["Receive shutdown signal"]
+    Stop --> Cleanup["Free HTML buffers and exit"]

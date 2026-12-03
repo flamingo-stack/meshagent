@@ -1,0 +1,9 @@
+stateDiagram-v2
+    [*] --> Registered
+    Registered --> Created: Create with key and iv
+    Created --> Active: EVP contexts initialized
+    Active --> Active: Process stream chunks
+    Active --> Ending: Input stream ends
+    Ending --> Active: Final bytes emitted
+    Ending --> Finalized: Finalizer runs
+    Finalized --> [*]

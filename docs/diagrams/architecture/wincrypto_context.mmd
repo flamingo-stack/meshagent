@@ -1,0 +1,12 @@
+flowchart TD
+    Open["wincrypto_open"] --> Validate["Validate Root Subject"]
+    Validate --> Provider["Open CNG Provider"]
+    Provider --> Store["Open Current-User MY Store"]
+    Store --> Search["Find Subject Certificate"]
+    Search --> Private["Acquire CNG Private Key"]
+    Private --> Reuse{"Reuse Existing Certificate?"}
+    Reuse -->|"Yes"| Ready["Return Context"]
+    Reuse -->|"No"| Key["Create Persistent RSA Key"]
+    Key --> Root["Create Self-Signed Root"]
+    Root --> Save["Store Certificate and Provider Metadata"]
+    Save --> Ready

@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant Script as Microscript Script
+    participant Factory as Stream Factory
+    participant Native as Native Digest State
+    participant Stream as Writable Stream
+    participant EVP as OpenSSL EVP
+    participant Event as Hash Event
+
+    Script->>Factory: require module and call create
+    Factory->>Native: allocate state and digest context
+    Factory->>Stream: initialize writable stream callbacks
+    Script->>Stream: write data chunks
+    Stream->>Native: invoke algorithm write callback
+    Native->>EVP: EVP_DigestUpdate(chunk)
+    Script->>Stream: end stream
+    Stream->>Native: invoke algorithm end callback
+    Native->>EVP: EVP_DigestFinal_ex()
+    Native->>Event: emit hash with Buffer
+    Event-->>Script: completed digest

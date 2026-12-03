@@ -1,0 +1,6 @@
+flowchart LR
+    Failure["Operation Failure"] --> Raise["Raise Library and Reason"]
+    Raise --> State["Thread Error State"]
+    State --> Inspect["Get or Peek Error"]
+    Inspect --> Decode["Decode Library and Reason"]
+    Decode --> Render["Render String, BIO, File, or Callback"]

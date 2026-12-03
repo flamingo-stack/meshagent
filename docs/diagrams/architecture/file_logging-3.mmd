@@ -1,0 +1,15 @@
+flowchart TD
+    Init["Initialize logger state"] --> Existing{{"Already enabled?"}}
+    Existing -->|"Yes"| Warn["Warn and return success"]
+    Existing -->|"No"| File["Open active file"]
+    File --> FileOk{{"File opened?"}}
+    FileOk -->|"No"| Fail["Warn and return failure"]
+    FileOk -->|"Yes"| Resources["Create pipe and worker"]
+    Resources --> ResourcesOk{{"Resources ready?"}}
+    ResourcesOk -->|"No"| Cleanup["Close resources and return failure"]
+    ResourcesOk -->|"Yes"| Active["Redirect streams and report enabled"]
+    Active --> Running["Process output"]
+    Running --> Stop["disable_file_logging"]
+    Stop --> Restore["Restore streams and join worker"]
+    Restore --> Close["Write ending banner and close file"]
+    Close --> Reset["Reset global state"]

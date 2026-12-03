@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> Initialized
+    Initialized --> Configured: callbacks and user data assigned
+    Configured --> Ready: Ready called
+    Ready --> Writing: write operation received
+    Writing --> Ready: write completed
+    Ready --> Flushing: flush requested
+    Flushing --> Ready: flush result returned
+    Ready --> Ending: end condition received
+    Ending --> Finished: Finish called
+    Finished --> [*]

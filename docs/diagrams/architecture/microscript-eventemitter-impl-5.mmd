@@ -1,0 +1,10 @@
+flowchart TD
+    Load["Load events Module"] --> Construct["Construct or Inherit Emitter"]
+    Construct --> Declare["Declare Event if Explicit"]
+    Declare --> Register["Register on or once Listener"]
+    Register --> NotifyAdd["Notify newListener and newListener2"]
+    NotifyAdd --> Emit["Emit Named Event"]
+    Emit --> Invoke["Invoke Listeners Synchronously"]
+    Invoke --> Store["Store Last Return Value"]
+    Store --> Inspect["Inspect or Remove Listeners"]
+    Inspect --> Finalize["Run Finalizer and Forwarding Cleanup"]

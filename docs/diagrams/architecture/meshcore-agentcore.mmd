@@ -1,0 +1,13 @@
+flowchart LR
+    Startup["MeshAgent_Start"] --> Container["MeshAgentHostContainer"]
+    Container --> Store["ILibSimpleDataStore"]
+    Container --> Chain["MicroStack Event Chain"]
+    Container --> Engine["Duktape Script Engine"]
+    Container --> Client["WebClient WebSocket"]
+    Client --> Auth["Certificate and Nonce Authentication"]
+    Auth --> Commands["MeshServer_ProcessCommand"]
+    Commands --> Engine
+    Commands --> Core["Persisted MeshCore Module"]
+    Engine --> API["MeshAgent JavaScript API"]
+    API --> Desktop["Optional Remote Desktop Stream"]
+    Chain --> Retry["Timers, Pipes, and Network Monitoring"]

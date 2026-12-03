@@ -1,0 +1,13 @@
+flowchart LR
+    Controller["MeshAgent KVM Controller"] -->|"Commands and session setup"| Session["Windows KVM Session"]
+    Session --> Protocol["kvm_server_inputdata"]
+    Protocol --> Input["Win32 Input Injection"]
+    Protocol --> Display["Display and Desktop State"]
+    Display --> Capture["GDI Plus Desktop Capture"]
+    Capture --> Tiles["Changed Tile Detection"]
+    Tiles --> JPEG["Tile Compression"]
+    JPEG --> Output["ILibKVM Write Handler"]
+    Input --> Pending["Pending Event Queue"]
+    Pending --> Output
+    Session -->|"Optional Windows service mode"| Child["KVM Child Process"]
+    Child -->|"Pipes and framed packets"| Session

@@ -1,0 +1,10 @@
+flowchart LR
+    Chain["Microstack Chain"] --> Module["ILibMulticastSocket State"]
+    Module --> UDP4["Async UDP IPv4 Listener"]
+    Module --> UDP6["Async UDP IPv6 Listener"]
+    Module --> V4Sockets["IPv4 Interface Sockets"]
+    Module --> Interfaces["Local Interface Discovery"]
+    UDP4 --> Callback["Application OnData Callback"]
+    UDP6 --> Callback
+    V4Sockets --> Callback
+    Module --> Send["Multicast, Unicast, and Wake-on-LAN"]

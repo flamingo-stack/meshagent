@@ -1,0 +1,10 @@
+flowchart TD
+    app["Microstack Components"] --> api["ILib Parser APIs"]
+    api --> chain["Chain and Event Runtime"]
+    api --> parsing["HTTP, XML, URI, and Text Parsing"]
+    api --> memory["Memory and Collection Utilities"]
+    api --> transport["Transport and Socket Abstractions"]
+    api --> platform["Platform and Thread Helpers"]
+    chain --> platform
+    parsing --> memory
+    transport --> platform

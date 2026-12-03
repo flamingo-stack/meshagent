@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant App as "Application"
+    participant Socket as "Asyncsocket"
+    participant Chain as "Microstack Chain"
+    participant OS as "Operating System"
+
+    App->>Socket: Create module and callbacks
+    Socket->>Chain: Register chain link
+    App->>Socket: ConnectTo local and remote address
+    Socket->>OS: Create nonblocking socket
+    Socket->>Chain: Request chain wakeup
+    Chain->>OS: Wait for writable or error state
+    OS-->>Chain: Descriptor is writable
+    Chain->>Socket: PostSelect
+    Socket->>App: OnConnect success or failure
+    App->>Socket: Send or receive data
+    Socket->>App: OnData and OnSendOK events

@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant Script as Microscript caller
+    participant Factory as Create factory
+    participant Pair as Stream pair
+    participant EVP as OpenSSL EVP
+    participant Consumer as Stream consumer
+    Script->>Factory: Create key and iv
+    Factory->>EVP: Initialize AES-256-CTR contexts
+    Factory-->>Script: Return encryptedStream and decryptedStream
+    Script->>Pair: Write plaintext to decryptedStream
+    Pair->>EVP: Encrypt update in chunks
+    EVP-->>Pair: Ciphertext chunks
+    Pair-->>Consumer: Emit encrypted output
+    Script->>Pair: Write ciphertext to encryptedStream
+    Pair->>EVP: Decrypt update in chunks
+    EVP-->>Pair: Plaintext chunks
+    Pair-->>Consumer: Emit decrypted output

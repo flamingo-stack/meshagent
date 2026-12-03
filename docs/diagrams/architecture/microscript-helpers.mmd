@@ -1,0 +1,9 @@
+flowchart LR
+    ScriptModules["Microscript Modules"] --> Helpers["Microscript Helpers"]
+    Helpers --> Duktape["Duktape Context And Heap"]
+    Helpers --> Chain["Microstack Event Chain"]
+    Helpers --> Memory["ILib Memory Manager"]
+    Helpers --> Events["Event Emitter"]
+    Helpers --> Sockets["Native Socket Structures"]
+    Duktape --> Helpers
+    Chain --> Helpers

@@ -1,0 +1,11 @@
+flowchart TD
+    Refresh["Refresh Membership"] --> Discover4["Discover IPv4 Addresses"]
+    Refresh --> Discover6["Discover IPv6 Interface Indexes"]
+    Discover4 --> Compare["Compare With Stored Membership"]
+    Discover6 --> Compare
+    Compare -->|"No Changes"| Keep["Keep Existing Sockets"]
+    Compare -->|"Changed"| Remove["Remove IPv4 Interface Sockets"]
+    Remove --> Join4["Join IPv4 Group Per Interface"]
+    Remove --> Join6["Join IPv6 Group Per Interface Index"]
+    Join4 --> Active["Updated Membership"]
+    Join6 --> Active

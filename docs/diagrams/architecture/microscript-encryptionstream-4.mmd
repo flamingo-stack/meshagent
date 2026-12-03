@@ -1,0 +1,7 @@
+flowchart TD
+    Write["Write transformed data"] --> Ready{"Downstream ready?"}
+    Ready -->|"Yes"| Complete["Return COMPLETE"]
+    Ready -->|"No"| Incomplete["Return INCOMPLETE"]
+    Incomplete --> Resume["Peer resume callback"]
+    Resume --> PeerReady["Mark opposite stream ready"]
+    PeerReady --> Write

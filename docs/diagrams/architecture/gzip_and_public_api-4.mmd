@@ -1,0 +1,10 @@
+flowchart TD
+    Open["gzopen or gzdopen"] --> Detect["Inspect input header"]
+    Detect -->|"gzip magic found"| InflateMode["GZIP mode"]
+    Detect -->|"no gzip header"| CopyMode["Transparent copy mode"]
+    InflateMode --> Read["gzread or gzfread"]
+    CopyMode --> Read
+    Read --> More{{"More data requested?"}}
+    More -->|"yes"| Read
+    More -->|"no"| Status["EOF or error status"]
+    Status --> Close["gzclose_r or gzclose"]

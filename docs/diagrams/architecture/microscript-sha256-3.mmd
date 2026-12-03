@@ -1,0 +1,10 @@
+flowchart TD
+    Input["Script Data and Signature"] --> Verifier["Verifier Create"]
+    Verifier --> Cert["Certificate Public Key"]
+    Verifier --> VerifyInit["EVP Digest Verify Init"]
+    VerifyInit --> Updates["Digest Verify Updates"]
+    Updates --> Final["EVP Digest Verify Final"]
+    Final --> Decision{{"Signature valid?"}}
+    Decision -->|"yes"| Resolve["Resolve Promise"]
+    Decision -->|"no"| Reject["Reject with Signature Failed"]
+    Decision -->|"error"| Error["Reject with OpenSSL Error"]

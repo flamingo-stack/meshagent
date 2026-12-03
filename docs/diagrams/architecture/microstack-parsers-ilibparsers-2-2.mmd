@@ -1,0 +1,9 @@
+flowchart TD
+    Create["Allocate Chain Link"] --> Configure["Set Callbacks And Metadata"]
+    Configure --> Add["Add Object To Chain"]
+    Add --> Select["Pre-Select Callback"]
+    Select --> Wait["Wait For I/O Or Timer"]
+    Wait --> Post["Post-Select Callback"]
+    Post --> Select
+    Add --> Destroy["Destroy Callback"]
+    Destroy --> Release["Release Link And Memory"]

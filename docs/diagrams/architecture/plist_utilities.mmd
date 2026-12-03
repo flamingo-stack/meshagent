@@ -1,0 +1,12 @@
+flowchart LR
+    Path["LaunchDaemon plist path"] --> Url["Create CoreFoundation file URL"]
+    Url --> Stream["Open read stream"]
+    Stream --> PropertyList["Parse immutable property list"]
+    PropertyList --> Dictionary{{"Dictionary?"}}
+    Dictionary -->|"No"| Failure["Return parse failure"]
+    Dictionary -->|"Yes"| Fields["Read Label and ProgramArguments"]
+    Fields --> MeshPath["Find MeshAgent argument"]
+    Fields --> Update["Find disableUpdate argument"]
+    MeshPath --> Metadata["Read modification time"]
+    Update --> Metadata
+    Metadata --> Result["Fill MeshPlistInfo"]

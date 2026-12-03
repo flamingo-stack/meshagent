@@ -1,0 +1,14 @@
+flowchart TD
+    App["MeshAgent callers"] --> EVP["EVP cipher abstraction"]
+    App --> Direct["Direct AES API"]
+    EVP --> AES["AES key schedule and block functions"]
+    Direct --> AES
+    AES --> Modes["Shared 128-bit mode helpers"]
+    Modes --> AEAD["GCM, CCM, OCB, and XTS contexts"]
+    EVP --> BIO["BIO streaming and buffering"]
+    EVP --> ASN1["ASN.1 encoding templates"]
+    ASN1 --> Containers["CMS, PKCS7, and PKCS12"]
+    Config["Configuration and ENGINE selection"] --> EVP
+    Memory["Crypto memory and thread services"] --> AES
+    Errors["Error queue"] --> EVP
+    Errors --> ASN1

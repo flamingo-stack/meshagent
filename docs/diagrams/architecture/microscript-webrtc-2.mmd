@@ -1,0 +1,7 @@
+flowchart TD
+    Init["ILibDuktape_WebRTC_Init"] --> Enum["Register TURN modes"]
+    Init --> Search["Register ILibWebRTC module handler"]
+    Search --> Push["ILibDuktape_WebRTC_Push"]
+    Push --> Certificate["Read MeshAgent certificate"]
+    Certificate --> Factory["Create connection factory"]
+    Factory --> API["Expose createConnection"]

@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Script as Microscript
+    participant Search as Module Search
+    participant Constructor as MemoryStream Constructor
+    participant Duplex as Duplex Stream
+    participant Buffer as Dynamic Buffer
+    Script->>Search: require('MemoryStream')
+    Search->>Constructor: push constructor
+    Script->>Constructor: new MemoryStream(initialSize)
+    Constructor->>Buffer: allocate initial capacity
+    Constructor->>Duplex: initialize write and end callbacks
+    Constructor-->>Script: return stream object

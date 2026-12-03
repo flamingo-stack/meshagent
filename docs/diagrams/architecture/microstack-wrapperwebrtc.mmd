@@ -1,0 +1,12 @@
+flowchart LR
+    App["Application"] --> Factory["WebRTC Connection Factory"]
+    Factory --> Chain["ILib Chain"]
+    Factory --> Stun["STUN and ICE"]
+    Factory --> Turn["TURN Relay"]
+    Factory --> Crypto["Crypto and DTLS"]
+    Factory --> Conn["Peer Connections"]
+    Conn --> Sctp["SCTP Data Transport"]
+    Sctp --> Channels["Data Channels"]
+    Channels --> App
+    Conn --> Signaling["SDP and ICE Signaling"]
+    Signaling --> App

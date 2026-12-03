@@ -1,0 +1,10 @@
+sequenceDiagram
+    participant S as Script
+    participant M as SimpleDataStore module
+    participant D as Duktape adapter
+    participant N as Native datastore
+    S->>M: Create(path, options)
+    M->>D: ILibDuktape_SimpleDataStore_Create
+    D->>N: CreateEx2(path, flags, readOnly)
+    N-->>D: Native datastore pointer
+    D-->>S: Datastore instance

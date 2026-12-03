@@ -1,0 +1,12 @@
+stateDiagram-v2
+    [*] --> Unconfigured
+    Unconfigured --> Starting: "kvm_relay_setup"
+    Starting --> Running: "Create thread or spawn child"
+    Running --> Paused: "Pause command or incomplete write"
+    Paused --> Running: "Resume command or pipe resume"
+    Running --> Restarting: "Child exits"
+    Restarting --> Running: "Restart succeeds"
+    Running --> Stopping: "kvm_cleanup or capture failure"
+    Paused --> Stopping: "kvm_cleanup"
+    Restarting --> Stopping: "Restart limit reached"
+    Stopping --> Unconfigured: "Free tiles and stop hooks"

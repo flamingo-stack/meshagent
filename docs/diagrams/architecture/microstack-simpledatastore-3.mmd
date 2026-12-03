@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant Client as Caller
+    participant Store as Simpledatastore
+    participant Cache as Cache table
+    participant Index as Key table
+    participant File as Data file
+    Client->>Store: GetEx(key, buffer, capacity)
+    Store->>Cache: Look up key
+    alt Cached value exists
+        Cache-->>Store: Value or compressed value
+        Store-->>Client: Copy or inflate value
+    else No cached value
+        Store->>Index: Look up key metadata
+        Index-->>Store: Value offset, length, hash
+        Store->>File: Seek and read value bytes
+        File-->>Store: Stored bytes
+        Store->>Store: Verify or inflate, then verify SHA-384
+        Store-->>Client: Value length or zero on failure
+    end

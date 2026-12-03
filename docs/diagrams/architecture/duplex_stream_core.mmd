@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant Producer
+    participant Writable as "Writable Side"
+    participant Adapter as "Duplex Adapter"
+    participant Host as "Native Handler"
+    participant Readable as "Readable Side"
+
+    Producer->>Writable: write bytes
+    Writable->>Adapter: OnWrite
+    Adapter->>Host: WriteHandler
+    Host-->>Adapter: completion state
+    Adapter-->>Writable: completion state
+    Host->>Readable: WriteData
+    Readable-->>Producer: readable data

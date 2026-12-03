@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Socket as "Async Socket"
+    participant Chain as "Microstack Chain"
+    participant Parser as "HTTP Parser"
+    participant Consumer as "Protocol Consumer"
+    Socket->>Chain: "Report readable descriptor"
+    Chain->>Socket: "Run post-select callback"
+    Socket->>Parser: "Pass receive buffer"
+    Parser->>Parser: "Parse start line and headers"
+    Parser-->>Consumer: "Return packet representation"
+    Consumer->>Parser: "Read headers or body"
+    Consumer->>Parser: "Destroy packet when finished"

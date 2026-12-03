@@ -1,0 +1,8 @@
+flowchart LR
+    Application["Application Protocol Callback"] -->|"OnData, OnConnect, OnDisconnect"| Socket["ILibAsyncSocket Module"]
+    Socket -->|"PreSelect and PostSelect"| Chain["Microstack Chain"]
+    Chain -->|"Readiness Sets"| Socket
+    Socket -->|"recv, send, connect"| OS["Operating System Socket"]
+    Socket -->|"Optional TLS Records"| OpenSSL["OpenSSL SSL and BIO"]
+    Socket -->|"Transport Send and Close"| Transport["ILibTransport Interface"]
+    Socket -->|"Timers and Wakeups"| Lifetime["Chain Lifetime and Wakeup Services"]

@@ -1,0 +1,11 @@
+flowchart LR
+    App["Application"] --> Manager["ILibWebClient Manager"]
+    Manager --> Queue["Backlog And Request Queues"]
+    Manager --> Pool["Async Socket Pool"]
+    Pool --> Parser["HTTP Header And Body Parser"]
+    Parser --> Callback["OnResponse Callback"]
+    Parser --> Stream["Chunked Or Streamed Body Handling"]
+    Pool --> TLS["Optional TLS Context"]
+    Pool --> WebSocket["Optional WebSocket Framing"]
+    Queue --> Reuse["Idle Connection Reuse"]
+    Reuse --> Pool

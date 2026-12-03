@@ -1,0 +1,10 @@
+flowchart LR
+    Host["MeshAgent Host"] --> Master["ScriptContainer Master"]
+    Master --> Engine["Duktape Context"]
+    Master --> Modules["Module and Polyfill Setup"]
+    Master --> Transport["Framed JSON Transport"]
+    Transport --> Child["ScriptContainer Slave"]
+    Child --> ChildEngine["Duktape Context"]
+    Child --> Streams["stdin, stdout, stderr"]
+    Child --> Transport
+    Master --> Events["ready, data, error, exit Events"]

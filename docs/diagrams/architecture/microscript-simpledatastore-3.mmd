@@ -1,0 +1,7 @@
+flowchart LR
+    Logical["Script key"] --> Prefix["Add context GUID and slash"]
+    Prefix --> NativeKey["Native datastore key"]
+    NativeKey --> Storage["Shared datastore file"]
+    Storage --> Match["Enumerate matching prefix"]
+    Match --> Strip["Remove prefix"]
+    Strip --> Result["Visible Keys entry"]

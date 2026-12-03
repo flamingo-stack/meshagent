@@ -1,0 +1,8 @@
+flowchart TD
+    Completion["WSAIoctl completion"] --> Canary{{"Memory canary valid?"}}
+    Canary -->|"No"| Stop["Ignore completion"]
+    Canary -->|"Yes"| Status{{"Successful completion and event object?"}}
+    Status -->|"No"| Free["Free completion state when appropriate"]
+    Status -->|"Yes"| Schedule["Schedule on Microstack thread"]
+    Schedule --> Invoke["Invoke onUpdate"]
+    Invoke --> Rearm["Issue SIO_ADDRESS_LIST_CHANGE again"]

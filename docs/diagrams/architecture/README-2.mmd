@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Server as Mesh Server
+    participant Agent as MeshAgent Host
+    participant Script as Microscript Runtime
+    participant Native as Native Modules
+    participant Platform as Platform APIs
+
+    Server->>Agent: Authenticated command or MeshCore update
+    Agent->>Agent: Validate, persist, and schedule command
+    Agent->>Script: Dispatch JSON or binary operation
+    Script->>Native: Use networking, storage, process, or crypto API
+    Native->>Platform: Perform platform-specific operation
+    Platform-->>Native: Result or event
+    Native-->>Script: Callback, stream data, or event
+    Script-->>Agent: Script result or control request
+    Agent-->>Server: Response, telemetry, or updated state

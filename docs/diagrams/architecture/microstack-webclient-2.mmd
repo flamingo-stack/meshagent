@@ -1,0 +1,14 @@
+sequenceDiagram
+    participant App as Application
+    participant Wcm as Webclient Manager
+    participant Sock as Async Socket
+    participant Peer as HTTP Peer
+
+    App->>Wcm: Create manager and queue request
+    Wcm->>Wcm: Select or create connection state
+    Wcm->>Sock: Assign available pooled socket
+    Sock->>Peer: Send HTTP headers and optional body
+    Peer-->>Sock: Return headers and response bytes
+    Sock->>Wcm: Dispatch OnData
+    Wcm->>App: Invoke OnResponse with progress
+    Wcm->>Wcm: Finish request and reuse or close connection

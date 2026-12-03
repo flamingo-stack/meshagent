@@ -1,0 +1,9 @@
+flowchart TD
+    Need["Lookahead is insufficient"] --> Space["Compute free window space"]
+    Space --> Slide{{"Window requires sliding?"}}
+    Slide -->|"Yes"| Move["Move recent history downward"]
+    Move --> Repair["Adjust positions and slide hash chains"]
+    Slide -->|"No"| Read["Read input into window"]
+    Repair --> Read
+    Read --> Hash["Update rolling hash and insert strings"]
+    Hash --> Ready["Resume match selection"]

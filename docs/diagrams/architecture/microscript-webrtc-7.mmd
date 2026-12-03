@@ -1,0 +1,11 @@
+flowchart TD
+    Call["createDataChannel(name, options)"] --> Parse["Read name, stream number, callback"]
+    Parse --> Select{{"Stream number supplied?"}}
+    Select -->|"No"| Auto["Create channel with automatic stream"]
+    Select -->|"Yes"| Explicit["Create channel on requested stream"]
+    Auto --> Wrap["Wrap native channel"]
+    Explicit --> Wrap
+    Wrap --> Listener{{"Acknowledgement callback supplied?"}}
+    Listener -->|"Yes"| Once["Register one-time ack listener"]
+    Listener -->|"No"| Return["Return data-channel object"]
+    Once --> Return

@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Caller
+    participant Emitter
+    participant Table
+    participant Listener
+    Caller->>Emitter: emit(name, args)
+    Emitter->>Table: Find listener array
+    Table-->>Emitter: Listener array
+    Emitter->>Emitter: Clone array and remove once listeners
+    Emitter->>Emitter: Emit removeListener notifications
+    loop Each listener in registration order
+        Emitter->>Listener: Call with emitter as this
+        Listener-->>Emitter: Return value or undefined
+        Emitter->>Emitter: Store non-undefined return value
+    end
+    Emitter-->>Caller: Boolean indicating whether a listener ran

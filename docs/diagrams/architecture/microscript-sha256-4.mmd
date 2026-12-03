@@ -1,0 +1,9 @@
+flowchart LR
+    Chunk["Input Buffer"] --> Convert["Duktape Buffer Conversion"]
+    Convert --> Update["EVP Digest Update"]
+    Update --> Context["EVP MD Context"]
+    Context --> Finalize["EVP Digest Final"]
+    Finalize --> NativeBuffer["Fixed Native Result Buffer"]
+    NativeBuffer --> External["Duktape External Buffer"]
+    External --> View["Node.js-Compatible Buffer View"]
+    View --> Consumer["Script Consumer"]

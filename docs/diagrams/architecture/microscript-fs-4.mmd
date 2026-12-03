@@ -1,0 +1,10 @@
+flowchart TD
+    Start["Callback-Based I/O"] --> Attempt["Attempt Native Read Or Write"]
+    Attempt --> Complete{{"Completed?"}}
+    Complete -->|"Yes"| Callback["Dispatch Callback"]
+    Complete -->|"No, Would Block"| Register["Register Descriptor Event"]
+    Register --> Pending["Store Buffer And Callback"]
+    Pending --> Ready["Event Loop Reports Readable Or Writable"]
+    Ready --> Retry["Retry Or Consume Partial Data"]
+    Retry --> Complete
+    Complete -->|"Fatal Error"| Error["Dispatch Error Callback"]

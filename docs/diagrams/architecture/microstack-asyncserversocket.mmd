@@ -1,0 +1,9 @@
+flowchart LR
+    Chain["MicroStack Chain"] --> Server["ILibAsyncServerSocketModule"]
+    Server --> Listener["Non-Blocking Listen Socket"]
+    Server --> Pool["Connection Socket Pool"]
+    Pool --> AsyncSocket["ILibAsyncSocket Session"]
+    AsyncSocket --> Receive["OnReceive Callback"]
+    AsyncSocket --> Lifecycle["Connect, Disconnect, Interrupt, SendOK"]
+    Server --> Address["IPv4, IPv6, or Unix Address"]
+    Server --> TLS["Optional TLS Context"]

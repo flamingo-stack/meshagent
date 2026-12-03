@@ -1,0 +1,16 @@
+sequenceDiagram
+    participant Browser
+    participant Server as "Rendezvous Server"
+    participant Sample as "Sample Callbacks"
+    participant WebRTC as "WebRTC Wrapper"
+
+    Browser->>Server: Request active, passive, or WebSocket endpoint
+    Server->>Sample: Invoke rendezvous callback
+    Sample->>WebRTC: Create connection and set STUN servers
+    Browser->>Server: Send SDP offer or answer
+    Server->>Sample: Forward signaling payload
+    Sample->>WebRTC: Set offer
+    WebRTC-->>Sample: Connection established
+    Sample->>WebRTC: Create MyDataChannel
+    WebRTC-->>Sample: Data channel acknowledgement
+    Sample-->>Browser: Send or receive data-channel messages

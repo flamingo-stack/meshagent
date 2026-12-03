@@ -1,0 +1,13 @@
+flowchart TD
+    Start["Open Requested"] --> Provider["Select CNG or CAPI Provider"]
+    Provider --> Store["Open MY Certificate Store"]
+    Store --> Find["Find Certificate by Subject"]
+    Find --> Valid{"Private Key Usable?"}
+    Valid -->|"Yes"| Ready["Context Ready"]
+    Valid -->|"No"| Replace["Delete Existing Certificate"]
+    Replace --> Generate["Generate RSA Key Pair"]
+    Generate --> SelfSign["Create Self-Signed Root Certificate"]
+    SelfSign --> Persist["Persist Certificate and Metadata"]
+    Persist --> Ready
+    Ready --> Operate["Hash, Sign, Decrypt, or Export"]
+    Operate --> Close["Release Native Handles"]

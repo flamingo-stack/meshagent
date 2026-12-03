@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Script as Microscript
+    participant Search as Module Search
+    participant Dgram as Dgram Module
+    participant Socket as Socket Object
+    participant UDP as Async UDP Socket
+    Script->>Search: Load dgram
+    Search->>Dgram: Invoke registered handler
+    Dgram-->>Script: Return module object
+    Script->>Dgram: createSocket(type or options)
+    Dgram->>Socket: Allocate state and event emitter
+    Socket-->>Script: Return socket
+    Script->>Socket: bind(options)
+    Socket->>UDP: Create and register native socket
+    UDP-->>Socket: Emit listening

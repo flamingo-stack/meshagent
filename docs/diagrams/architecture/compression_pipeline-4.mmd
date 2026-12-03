@@ -1,0 +1,13 @@
+flowchart TD
+    Dispatch["deflate dispatch"] --> Level{{"Compression level is zero?"}}
+    Level -->|"Yes"| Stored["deflate_stored"]
+    Level -->|"No"| Strategy{{"Selected strategy"}}
+    Strategy -->|"Huffman only"| Huffman["deflate_huff"]
+    Strategy -->|"Run-length"| Rle["deflate_rle"]
+    Strategy -->|"Normal level 1 to 3"| Fast["deflate_fast"]
+    Strategy -->|"Normal level 4 to 9"| Slow["deflate_slow"]
+    Stored --> Block["Block symbols and block flush"]
+    Huffman --> Block
+    Rle --> Block
+    Fast --> Block
+    Slow --> Block

@@ -1,0 +1,13 @@
+sequenceDiagram
+    participant Caller
+    participant MeshInfo
+    participant Platform
+    participant OS
+    Caller->>MeshInfo: Request system information
+    MeshInfo->>MeshInfo: Allocate response buffer
+    MeshInfo->>Platform: Enumerate local interfaces
+    Platform->>OS: Query adapters or interface ioctls
+    OS-->>Platform: Interface metadata
+    Platform->>Platform: Resolve gateway, DNS, and MAC data
+    Platform-->>MeshInfo: Append interface JSON
+    MeshInfo-->>Caller: Return netif JSON text
