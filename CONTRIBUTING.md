@@ -119,7 +119,7 @@ Key entry points:
 | `microstack/ILibChain.*` | ILibChain reactor — the async event loop core |
 | `microstack/ILibWebRTC.*` | WebRTC ICE, DTLS, and SCTP implementation |
 | `microscript/duktape.*` | Duktape JavaScript engine |
-| `openframe/token_extractor.*` | AES-256 token decryption for OpenFrame |
+| `openframe/token_extractor.*` | OpenFrame token file: plain JWT, or the old AES-256-GCM format (`--openframe-secret` or the built-in legacy key) |
 
 ---
 

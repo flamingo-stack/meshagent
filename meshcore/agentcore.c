@@ -2247,23 +2247,10 @@ duk_ret_t ILibDuktape_MeshAgent_AuthToken(duk_context *ctx)
 		return 1;
 	}
 
-	// Use token extractor with openframe-secret if available
-	if (agent->openFrameSecret != NULL) {
-		char* extracted_token = extract_token(agent->openFrameSecret, agent->openFrameTokenPath);
-		if (extracted_token != NULL) {
-			duk_push_string(ctx, extracted_token);
-			free(extracted_token);
-			return 1;
-		}
-		else {
-			duk_push_string(ctx, NULL);
-			return 1;
-		}
-	}
-	else {
-		duk_push_string(ctx, NULL);
-		return 1;
-	}
+	char* extracted_token = extract_token(agent->openFrameSecret, agent->openFrameTokenPath);
+	duk_push_string(ctx, extracted_token);
+	free(extracted_token);
+	return 1;
 }
 
 void ILibDuktape_MeshAgent_PUSH(duk_context *ctx, void *chain)
@@ -4756,19 +4743,16 @@ void MeshServer_ConnectEx(MeshAgentHostContainer *agent)
 		}
 
 		// Add Authorization header with JWT
-		if (agent->openFrameSecret != NULL)
-		{
-			char* extracted_token = extract_token(agent->openFrameSecret, agent->openFrameTokenPath);
-			if (extracted_token != NULL) {
-				int authLen = 7 + strlen(extracted_token) + 1; // "Bearer " + token + null terminator
-				char *openframeAuthorization = (char*)malloc(authLen);
-				if (openframeAuthorization != NULL) {
-					sprintf(openframeAuthorization, "Bearer %s", extracted_token);
-					ILibAddHeaderLine(req, "Authorization", 13, openframeAuthorization, (int)strlen(openframeAuthorization));
-					free(openframeAuthorization);
-				}
-				free(extracted_token);
+		char* extracted_token = extract_token(agent->openFrameSecret, agent->openFrameTokenPath);
+		if (extracted_token != NULL) {
+			int authLen = 7 + strlen(extracted_token) + 1; // "Bearer " + token + null terminator
+			char *openframeAuthorization = (char*)malloc(authLen);
+			if (openframeAuthorization != NULL) {
+				sprintf(openframeAuthorization, "Bearer %s", extracted_token);
+				ILibAddHeaderLine(req, "Authorization", 13, openframeAuthorization, (int)strlen(openframeAuthorization));
+				free(openframeAuthorization);
 			}
+			free(extracted_token);
 		}
 	}
 
