@@ -10,6 +10,8 @@
 #include "token_extractor.h"
 
 #define MAX_FILE_SIZE 4096
+// Public key old agents pass as --openframe-secret to encrypt the token file.
+#define LEGACY_TOKEN_KEY "12345678901234567890123456789012"
 
 // Function prototypes for internal functions
 char* read_token_file(const char* filename, size_t* file_size);
@@ -17,19 +19,46 @@ char* decrypt_aes_gcm(const unsigned char* ciphertext, size_t ciphertext_len,
                       const unsigned char* key, size_t* plaintext_len);
 char* base64_decode(const char* input, size_t* output_len);
 
+// True when the data is exactly a JWT: three non-empty base64url parts joined by dots.
+static int is_plain_jwt(const char* data, size_t len) {
+    int parts = 1;
+    size_t part_len = 0;
+    for (size_t i = 0; i < len; i++) {
+        char c = data[i];
+        if (c == '.') {
+            if (part_len == 0) return 0;
+            parts++;
+            part_len = 0;
+        } else if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '_') {
+            part_len++;
+        } else {
+            return 0;
+        }
+    }
+    return parts == 3 && part_len > 0;
+}
+
 // Main token extraction function with secret and token path parameters
 char* extract_token(const char* secret, const char* token_path) {
     // Use provided path or default to /etc/openframe/token.txt
     const char* filename = (token_path && strlen(token_path) > 0) ? token_path : "/etc/openframe/token.txt";
 
-    if (!secret || strlen(secret) != 32) {
-        return NULL; // Secret must be exactly 32 bytes for AES-256
-    }
-
     size_t file_size;
     char* file_data = read_token_file(filename, &file_size);
     if (!file_data) {
         return NULL;
+    }
+
+    if (is_plain_jwt(file_data, file_size)) {
+        return file_data;
+    }
+
+    if (!secret || secret[0] == '\0') {
+        secret = LEGACY_TOKEN_KEY;
+    }
+    if (strlen(secret) != 32) {
+        free(file_data);
+        return NULL; // Secret must be exactly 32 bytes for AES-256
     }
 
     size_t decoded_len;

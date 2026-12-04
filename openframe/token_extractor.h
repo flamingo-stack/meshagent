@@ -6,8 +6,8 @@ extern "C" {
 #endif
 
 /**
- * Extract token from encrypted file using the provided secret and token path
- * @param secret - 32-byte secret key for AES-256 decryption
+ * Read the token file: a plain JWT is returned as is, anything else is decrypted (old format)
+ * @param secret - 32-byte AES-256 key of the old format; NULL or empty uses the built-in legacy key
  * @param token_path - path to the token file (if NULL or empty, defaults to /etc/openframe/token.txt)
  * @return Decrypted token string (caller must free) or NULL on failure
  */
