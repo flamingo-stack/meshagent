@@ -802,33 +802,41 @@ function hexToAscii(hexString) {
 
 function win_chassisType()
 {
-    // needs to be replaced with win-wmi but due to bug in win-wmi it doesnt handle arrays correctly
-    var child = require('child_process').execFile(process.env['windir'] + '\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', ['powershell', '-noprofile', '-nologo', '-command', '-'], {});
-    if (child == null) { return ([]); }
-    child.descriptorMetadata = 'process-manager';
-    child.stdout.str = ''; child.stdout.on('data', function (c) { this.str += c.toString(); });
-    child.stderr.str = ''; child.stderr.on('data', function (c) { this.str += c.toString(); });
-    child.stdin.write('Get-WmiObject Win32_SystemEnclosure | Select-Object -ExpandProperty ChassisTypes\r\n');
-    child.stdin.write('exit\r\n');
-    child.waitExit();
+    // Windows hands over the SMBIOS table at once. PowerShell, used here before, could keep the agent's only thread waiting forever (17tkuw601pv).
+    // Not require('smbios').get(): a second call frees the table the core still uses.
     try {
-        return (parseInt(child.stdout.str));
-    } catch (e) {
-        return (2); // unknown
-    }
+        var RSMB = 0x52534D42;
+        var GM = require('_GenericMarshal');
+        var kernel32 = GM.CreateNativeProxy('Kernel32.dll');
+        kernel32.CreateMethod('GetSystemFirmwareTable');
+
+        var size = kernel32.GetSystemFirmwareTable(RSMB, 0, 0, 0).Val;
+        if (!(size > 8)) { return (2); }
+        var table = GM.CreateVariable(size); // owns the memory behind 'data'
+        if (kernel32.GetSystemFirmwareTable(RSMB, 0, table, size).Val != size) { return (2); }
+        var data = table.toBuffer();
+
+        // 8 byte header, then structures: type, length, fields, strings closed by two zeros
+        var i = 8;
+        while (i + 5 < size && data[i + 1] >= 4) {
+            if (data[i] == 3) { return (data[i + 5] & 0x7F); } // enclosure type, the top bit is the chassis lock
+            i += data[i + 1];
+            while (i + 1 < size && (data[i] != 0 || data[i + 1] != 0)) { ++i; }
+            i += 2;
+        }
+    } catch (e) { }
+    return (2); // unknown
 }
 
 function win_systemType()
 {
+    // The same value as PCSystemType of Win32_ComputerSystem, without WMI, which waits with no limit
     try {
-        var tokens = require('win-wmi').query('ROOT\\CIMV2', 'SELECT PCSystemType FROM Win32_ComputerSystem', ['PCSystemType']);
-        if (tokens[0]) {
-            return (parseInt(tokens[0]['PCSystemType']));
-        } else {
-            return (parseInt(1)); // default is desktop
-        }
+        var powrprof = require('_GenericMarshal').CreateNativeProxy('PowrProf.dll');
+        powrprof.CreateMethod('PowerDeterminePlatformRole');
+        return (powrprof.PowerDeterminePlatformRole().Val);
     } catch (ex) {
-        return (parseInt(1)); // default is desktop
+        return (1); // default is desktop
     }
 }
 
