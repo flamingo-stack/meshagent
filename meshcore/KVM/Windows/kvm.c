@@ -1118,7 +1118,7 @@ DWORD WINAPI kvm_server_mainloop(LPVOID parm)
 			swprintf_s((wchar_t*)g_ILibCrashDump_path, strLen + 5, L"%s_kvm.dmp", str);
 			ILibCriticalLogFilename = "KVMSlave.log";
 
-			// Children start in System32, so put the log next to the exe, where it always was
+			// Children don't start in the exe's folder, so put the log next to the exe, where it always was
 			wchar_t *slash = wcsrchr(str, L'\\');
 			if (slash != NULL)
 			{

@@ -599,10 +599,10 @@ ILibProcessPipe_Process ILibProcessPipe_Manager_SpawnProcessEx4(ILibProcessPipe_
 	WCHAR tmp1[4096];
 	WCHAR tmp2[4096];
 	WCHAR childDir[MAX_PATH];
-	// Children start in System32, not in the agent's folder, so a child that outlives the agent can't keep that folder from being deleted
+	// Children start in the system drive's root (C:\), not in the agent's folder, so a child that outlives the agent can't keep that folder from being deleted
 	UINT childDirLen = GetSystemDirectoryW(childDir, MAX_PATH);
 
-	if (childDirLen == 0 || childDirLen >= MAX_PATH) { childDir[0] = 0; }
+	if (childDirLen < 3 || childDirLen >= MAX_PATH || childDir[1] != L':') { childDir[0] = 0; } else { childDir[3] = 0; }
 
 	info.cb = sizeof(STARTUPINFOW);
 	if (spawnType != ILibProcessPipe_SpawnTypes_DETACHED)

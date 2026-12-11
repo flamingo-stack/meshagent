@@ -97,8 +97,8 @@ function vt()
         {
             if (k32.UpdateProcThreadAttribute(attrList, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, ret._h.Deref(), GM.PointerSize, 0, 0).Val != 0)
             {
-                // Start in System32 (no windir: the agent's folder, as before), so a shell that outlives the agent can't keep that folder from being deleted
-                if (k32.CreateProcessW(0, GM.CreateVariable(path, { wide: true }), 0, 0, 1, EXTENDED_STARTUPINFO_PRESENT, 0, (process.env['windir'] ? GM.CreateVariable(process.env['windir'] + '\\System32', { wide: true }) : 0), startupinfoex, pi).Val != 0) // Create the process to run in the pseudoconsole
+                // Start in the system drive's root (no SystemDrive: the agent's folder, as before), so a shell that outlives the agent can't keep that folder from being deleted
+                if (k32.CreateProcessW(0, GM.CreateVariable(path, { wide: true }), 0, 0, 1, EXTENDED_STARTUPINFO_PRESENT, 0, (process.env['SystemDrive'] ? GM.CreateVariable(process.env['SystemDrive'] + '\\', { wide: true }) : 0), startupinfoex, pi).Val != 0) // Create the process to run in the pseudoconsole
                 {
                     //
                     // Create a Stream Object, to be able to read/write data to the pseudoconsole

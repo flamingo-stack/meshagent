@@ -182,7 +182,7 @@ static inline FILE* open_log_file(const char* path) {
     FILE* f;
 
     if (h == INVALID_HANDLE_VALUE) return NULL;
-    fd = _open_osfhandle((intptr_t)h, _O_APPEND | _O_TEXT);
+    fd = _open_osfhandle((intptr_t)h, _O_APPEND | _O_TEXT | _O_NOINHERIT);
     if (fd < 0) {
         CloseHandle(h);
         return NULL;
