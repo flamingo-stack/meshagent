@@ -172,10 +172,34 @@ static inline long get_file_size(const char* filepath) {
     return 0;
 }
 
+/* fopen("a") with FILE_SHARE_DELETE and a non-inheritable handle (NULL security attributes) on Windows, so spawned
+   cmd/powershell children can't keep the log, and the install directory, locked on reinstall. */
+static inline FILE* open_log_file(const char* path) {
+#ifdef WIN32
+    HANDLE h = CreateFileA(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                           NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    int fd;
+    FILE* f;
+
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    fd = _open_osfhandle((intptr_t)h, _O_APPEND | _O_TEXT | _O_NOINHERIT);
+    if (fd < 0) {
+        CloseHandle(h);
+        return NULL;
+    }
+    f = _fdopen(fd, "a");
+    if (f == NULL) _close(fd);
+    return f;
+#else
+    return fopen(path, "a");
+#endif
+}
+
 static inline int compress_file_to_gzip(const char* source_path, const char* dest_path) {
 #ifdef WIN32
-    FILE* src = fopen(source_path, "rb");
-    FILE* dst = fopen(dest_path, "wb");
+    /* N: non-inheritable, so a child spawned mid-rotation can't lock the log or archive. */
+    FILE* src = fopen(source_path, "rbN");
+    FILE* dst = fopen(dest_path, "wbN");
     char buffer[8192];
     size_t bytes;
 
@@ -251,7 +275,7 @@ static inline int rotate_log_file(void) {
     compress_file_to_gzip(log_path, archive_path);
     remove(log_path);
 
-    g_log_file = fopen(log_path, "a");
+    g_log_file = open_log_file(log_path);
     if (g_log_file == NULL) {
         return 0;
     }
@@ -325,7 +349,7 @@ static inline int enable_file_logging(const char* log_directory, const char* log
         snprintf(logfile_path, sizeof(logfile_path), "%s", LOG_FILENAME);
     }
 
-    g_log_file = fopen(logfile_path, "a");
+    g_log_file = open_log_file(logfile_path);
     if (g_log_file == NULL) {
         fprintf(stderr, "WARNING: Failed to open log file: %s\n", logfile_path);
         return 0;

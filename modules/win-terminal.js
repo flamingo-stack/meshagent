@@ -669,7 +669,8 @@ function windows_terminal() {
     }
     
     this.StartCommand = function StartCommand(target) {
-        if (this._kernel32.CreateProcessA(GM.CreateVariable(target), 0, 0, 0, 1, CREATE_NEW_PROCESS_GROUP, 0, 0, si, pi).Val == 0)
+        // Start in the system drive's root (no SystemDrive: the agent's folder, as before), so a shell that outlives the agent can't keep that folder from being deleted
+        if (this._kernel32.CreateProcessA(GM.CreateVariable(target), 0, 0, 0, 1, CREATE_NEW_PROCESS_GROUP, 0, (process.env['SystemDrive'] ? GM.CreateVariable(process.env['SystemDrive'] + '\\') : 0), si, pi).Val == 0)
         {
             console.log('Error Spawning CMD');
             return;
