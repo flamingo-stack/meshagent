@@ -83,6 +83,14 @@ function updateModule(moduleName) {
             newBlock += `\n\tILibDuktape_AddCompressedModuleEx(ctx, "agent-installer", ${varName}, "${timestamp}");`;
             cContent = cContent.substring(0, startIdx) + newBlock + cContent.substring(endIdx);
         }
+    } else if (moduleName === 'identifiers') {
+        const inlineRegex = /addCompressedModule\('identifiers', Buffer\.from\('[^']+', 'base64'\), '[^']+'\);/;
+        if (!inlineRegex.test(cContent)) {
+            console.error('Could not find identifiers module in C file');
+            process.exit(1);
+        }
+        const isoTimestamp = new Date(stat.mtime).toISOString().replace(/\.\d+Z$/, '.000+00:00');
+        cContent = cContent.replace(inlineRegex, `addCompressedModule('identifiers', Buffer.from('${base64Data}', 'base64'), '${isoTimestamp}');`);
     } else {
         console.error(`Unknown module: ${moduleName}`);
         process.exit(1);
@@ -95,7 +103,7 @@ function updateModule(moduleName) {
 const moduleName = process.argv[2];
 if (!moduleName) {
     console.log('Usage: node update_module.js <module-name>');
-    console.log('Supported modules: service-manager, agent-installer');
+    console.log('Supported modules: service-manager, agent-installer, identifiers');
     process.exit(1);
 }
 updateModule(moduleName);
