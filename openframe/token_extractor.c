@@ -10,7 +10,7 @@
 #include "token_extractor.h"
 
 #define MAX_FILE_SIZE 4096
-// Public key old agents pass as --openframe-secret to encrypt the token file.
+// Published constant, not a secret: the key old agents pass as --openframe-secret for the encrypted token file.
 #define LEGACY_TOKEN_KEY "12345678901234567890123456789012"
 
 // Function prototypes for internal functions
@@ -49,7 +49,12 @@ char* extract_token(const char* secret, const char* token_path) {
         return NULL;
     }
 
-    if (is_plain_jwt(file_data, file_size)) {
+    size_t len = file_size;
+    while (len > 0 && (file_data[len - 1] == ' ' || file_data[len - 1] == '\t' || file_data[len - 1] == '\r' || file_data[len - 1] == '\n')) {
+        len--;
+    }
+    if (is_plain_jwt(file_data, len)) {
+        file_data[len] = '\0';
         return file_data;
     }
 
