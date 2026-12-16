@@ -409,14 +409,11 @@ static void remove_lock_file(void) {
 }
 
 - (void)openScreenRecordingSettings:(id)sender {
-    // CGRequestScreenCaptureAccess is the only call that makes macOS prompt and add the
-    // app to the Screen Recording list; screenshot APIs only preflight (macOS 15 adds nothing).
-    // Intel builds target 10.13: both calls are weak imports, NULL before 10.15 and missing on
-    // some 10.15 builds (Apple bug 72786842), so check the symbols, not just the OS version.
+    // Symbol check: Intel builds target 10.13 and some 10.15 builds lack these (Apple bug 72786842).
     if (@available(macOS 10.15, *)) {
         if (&CGPreflightScreenCaptureAccess != NULL && &CGRequestScreenCaptureAccess != NULL &&
             !CGPreflightScreenCaptureAccess()) {
-            // Off the main thread: on some macOS versions it blocks until the user answers.
+            // Off the main thread so a slow permission request never freezes the window.
             dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
                 CGRequestScreenCaptureAccess();
             });
