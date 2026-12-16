@@ -14,8 +14,6 @@
 #include <errno.h>
 #include <execinfo.h>
 #include <crt_externs.h>
-#include <dlfcn.h>
-#include <sqlite3.h>
 #import "../mac_ui_helpers.h"
 
 // Lock file to prevent multiple TCC UI processes
@@ -400,45 +398,6 @@ static void remove_lock_file(void) {
     [[NSWorkspace sharedWorkspace] openURL:url];
 }
 
-typedef CGImageRef (*CGWindowListCreateImageFunc)(CGRect, CGWindowListOption, CGWindowID, CGWindowImageOption);
-
-static BOOL isAppInScreenRecordingTCCList(void) {
-    NSBundle* mainBundle = [NSBundle mainBundle];
-    NSString* bundleId = [mainBundle bundleIdentifier];
-    if (!bundleId) {
-        return NO;
-    }
-
-    sqlite3 *db = NULL;
-    int rc = sqlite3_open_v2("/Library/Application Support/com.apple.TCC/TCC.db", &db, SQLITE_OPEN_READONLY, NULL);
-    if (rc != SQLITE_OK) {
-        if (__builtin_available(macOS 10.15, *)) {
-            return CGPreflightScreenCaptureAccess();
-        }
-        return NO;
-    }
-
-    sqlite3_stmt *stmt = NULL;
-    const char *sql = "SELECT auth_value FROM access WHERE service='kTCCServiceScreenCapture' AND client=?";
-    rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
-    if (rc != SQLITE_OK) {
-        sqlite3_close(db);
-        return NO;
-    }
-
-    sqlite3_bind_text(stmt, 1, [bundleId UTF8String], -1, SQLITE_STATIC);
-
-    BOOL existsInList = NO;
-    if (sqlite3_step(stmt) == SQLITE_ROW) {
-        existsInList = YES;
-    }
-
-    sqlite3_finalize(stmt);
-    sqlite3_close(db);
-
-    return existsInList;
-}
-
 // Called when the application becomes active (e.g. user switches back from
 // System Preferences).  We schedule a short delay to allow the system to
 // propagate any TCC changes before re‑checking.
@@ -450,61 +409,14 @@ static BOOL isAppInScreenRecordingTCCList(void) {
 }
 
 - (void)openScreenRecordingSettings:(id)sender {
-    BOOL alreadyInList = isAppInScreenRecordingTCCList();
-
-    if (!alreadyInList) {
-        BOOL triggered = NO;
-
-        if (@available(macOS 12.3, *)) {
-            Class SCShareableContentClass = NSClassFromString(@"SCShareableContent");
-            if (SCShareableContentClass) {
-                SEL selector = NSSelectorFromString(@"getShareableContentWithCompletionHandler:");
-                if ([SCShareableContentClass respondsToSelector:selector]) {
-                    dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
-
-                    void (^completionHandler)(id, NSError*) = ^(id content, NSError *error) {
-                        dispatch_semaphore_signal(semaphore);
-                    };
-
-                    NSMethodSignature *sig = [SCShareableContentClass methodSignatureForSelector:selector];
-                    NSInvocation *invocation = [NSInvocation invocationWithMethodSignature:sig];
-                    [invocation setTarget:SCShareableContentClass];
-                    [invocation setSelector:selector];
-                    [invocation setArgument:&completionHandler atIndex:2];
-                    [invocation invoke];
-
-                    dispatch_semaphore_wait(semaphore, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC));
-                    // ARC manages dispatch objects automatically (macOS 10.8+)
-
-                    triggered = YES;
-                }
-            }
-        }
-
-        if (!triggered) {
-            if (__builtin_available(macOS 10.15, *)) {
-                CGWindowListCreateImageFunc createImageFunc = (CGWindowListCreateImageFunc)dlsym(RTLD_DEFAULT, "CGWindowListCreateImage");
-
-                if (createImageFunc) {
-                    CGImageRef screenshot = createImageFunc(
-                        CGRectMake(0, 0, 1, 1),
-                        kCGWindowListOptionOnScreenOnly,
-                        kCGNullWindowID,
-                        kCGWindowImageDefault
-                    );
-
-                    if (screenshot) {
-                        CGImageRelease(screenshot);
-                    }
-                    triggered = YES;
-                }
-            }
-        }
-
-        if (!triggered) {
-            if (__builtin_available(macOS 10.15, *)) {
+    // Symbol check: Intel builds target 10.13 and some 10.15 builds lack these (Apple bug 72786842).
+    if (@available(macOS 10.15, *)) {
+        if (&CGPreflightScreenCaptureAccess != NULL && &CGRequestScreenCaptureAccess != NULL &&
+            !CGPreflightScreenCaptureAccess()) {
+            // Off the main thread so a slow permission request never freezes the window.
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
                 CGRequestScreenCaptureAccess();
-            }
+            });
         }
     }
 
